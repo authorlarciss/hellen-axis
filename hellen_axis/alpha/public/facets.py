@@ -1,0 +1,67 @@
+"""Значения фасетов: дискриминированный union по типу оси (ADR-0001)."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Literal
+
+from hellen_axis.alpha.public.ids import EntityId
+
+
+@dataclass(frozen=True, slots=True)
+class CategoricalValue:
+    """Значение категориальной оси."""
+
+    value: str
+
+    def __post_init__(self) -> None:
+        if not self.value or not self.value.strip():
+            raise ValueError("categorical value must be non-empty")
+
+    @property
+    def kind(self) -> Literal["categorical"]:
+        return "categorical"
+
+
+@dataclass(frozen=True, slots=True)
+class MeasurableValue:
+    """Значение измеримой оси. Единица опциональна: 2024 и 12.5 kg."""
+
+    value: float
+    unit: str | None = None
+
+    def __post_init__(self) -> None:
+        if isinstance(self.value, bool) or not isinstance(self.value, int | float):
+            raise TypeError("measurable value must be a number")
+        number = float(self.value)
+        if not math.isfinite(number):
+            raise ValueError("measurable value must be finite")
+        object.__setattr__(self, "value", number)
+        if self.unit is not None and not self.unit.strip():
+            raise ValueError("measurable unit must be non-empty when given")
+
+    @property
+    def kind(self) -> Literal["measurable"]:
+        return "measurable"
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceValue:
+    """Значение ссылочной оси: идентификатор другого объекта."""
+
+    target: EntityId
+
+    def __post_init__(self) -> None:
+        if not str(self.target):
+            raise ValueError("reference target must be non-empty")
+
+    @property
+    def kind(self) -> Literal["reference"]:
+        return "reference"
+
+
+#: Любое значение фасета. Тег `kind` — единственный способ различения.
+type FacetValue = CategoricalValue | MeasurableValue | ReferenceValue
+
+__all__ = ["CategoricalValue", "FacetValue", "MeasurableValue", "ReferenceValue"]

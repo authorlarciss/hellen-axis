@@ -1,0 +1,187 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hellen-axis"
+dynamic = ["version"]
+description = "hellen-axis — многомерная модель Hellenic: оси, фасеты, объекты, запросы"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "hellen-alphabet>=0.1,<0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "pytest-asyncio>=0.24",
+    "import-linter>=2.0",
+]
+
+[tool.uv.sources]
+hellen-alphabet = { path = "../hellen-alphabet", editable = true }
+
+[tool.setuptools.dynamic]
+version = { attr = "hellen_axis.mu.public.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hellen_axis*"]
+
+[tool.setuptools.package-data]
+"*" = ["py.typed"]
+
+# Манифест модуля: модули выводятся из дерева и сверяются с этим списком.
+[tool.hellen]
+name = "hellen-axis"
+domain = "axis"
+primary_role = "beta"
+modules = ["alpha", "beta", "delta", "epsilon", "gamma", "iota", "mu", "sigma", "zeta", "psi"]
+provides = ["IStorageEngine", "IProvider", "IReferenceIndex", "ISimilarityIndex"]
+consumes = []
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = [".", "tau"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["hellen_axis"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+mypy_path = [".", "../hellen-alphabet"]
+show_error_codes = true
+pretty = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra -q"
+testpaths = ["tau"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+
+[tool.importlinter]
+root_package = "hellen_axis"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Модули независимы"
+type = "independence"
+modules = [
+    "hellen_axis.alpha",
+    "hellen_axis.beta",
+    "hellen_axis.delta",
+    "hellen_axis.epsilon",
+    "hellen_axis.gamma",
+    "hellen_axis.mu",
+    "hellen_axis.sigma",
+    "hellen_axis.zeta"
+]
+ignore_imports = [
+    "hellen_axis.psi.contracts.** -> hellen_axis.alpha.**",
+    "hellen_axis.psi.contracts.** -> hellen_axis.beta.**",
+    "hellen_axis.psi.contracts.** -> hellen_axis.delta.**",
+    "hellen_axis.psi.contracts.** -> hellen_axis.gamma.**",
+    "hellen_axis.psi.contracts.** -> hellen_axis.mu.**",
+    "hellen_axis.psi.contracts.** -> hellen_axis.sigma.**"
+]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Psi и main не импортируют _internal напрямую"
+type = "forbidden"
+source_modules = [
+    "hellen_axis.psi",
+    "hellen_axis.main",
+]
+forbidden_modules = [
+    "hellen_axis.alpha._internal",
+    "hellen_axis.beta._internal",
+    "hellen_axis.delta._internal",
+    "hellen_axis.epsilon._internal",
+    "hellen_axis.gamma._internal",
+    "hellen_axis.iota._internal",
+    "hellen_axis.mu._internal",
+    "hellen_axis.sigma._internal",
+    "hellen_axis.zeta._internal"
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Public не импортирует _internal (кроме resolver)"
+type = "forbidden"
+source_modules = [
+    "hellen_axis.alpha.public",
+    "hellen_axis.beta.public",
+    "hellen_axis.delta.public",
+    "hellen_axis.epsilon.public",
+    "hellen_axis.gamma.public",
+    "hellen_axis.iota.public",
+    "hellen_axis.mu.public",
+    "hellen_axis.sigma.public",
+    "hellen_axis.zeta.public"
+]
+forbidden_modules = [
+    "hellen_axis.alpha._internal",
+    "hellen_axis.beta._internal",
+    "hellen_axis.delta._internal",
+    "hellen_axis.epsilon._internal",
+    "hellen_axis.gamma._internal",
+    "hellen_axis.iota._internal",
+    "hellen_axis.mu._internal",
+    "hellen_axis.sigma._internal",
+    "hellen_axis.zeta._internal"
+]
+ignore_imports = [
+    "hellen_axis.delta.public.resolver -> hellen_axis.delta._internal.json_storage",
+    "hellen_axis.delta.public.resolver -> hellen_axis.delta._internal.memory",
+    "hellen_axis.delta.public.resolver -> hellen_axis.delta._internal.sqlite_storage",
+    "hellen_axis.sigma.public.resolver -> hellen_axis.sigma._internal.setup",
+]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Zeta._internal не импортируется никем"
+type = "forbidden"
+source_modules = [
+    "hellen_axis.alpha",
+    "hellen_axis.beta",
+    "hellen_axis.delta",
+    "hellen_axis.epsilon",
+    "hellen_axis.gamma",
+    "hellen_axis.mu",
+    "hellen_axis.sigma",
+    "hellen_axis.zeta",
+    "hellen_axis.psi",
+    "hellen_axis.main"
+]
+forbidden_modules = [
+    "hellen_axis.zeta._internal",
+]
+
+[[tool.importlinter.contracts]]
+name = "main импортирует только psi"
+type = "forbidden"
+source_modules = ["hellen_axis.main"]
+forbidden_modules = [
+    "hellen_axis.alpha",
+    "hellen_axis.beta",
+    "hellen_axis.delta",
+    "hellen_axis.epsilon",
+    "hellen_axis.gamma",
+    "hellen_axis.mu",
+    "hellen_axis.sigma",
+    "hellen_axis.zeta"
+]
+allow_indirect_imports = true
