@@ -8,6 +8,7 @@ from hellen_axis.iota.public.codec import artifact_ref_to_data as artifact_ref_t
 from hellen_axis.iota.public.codec import artifact_to_data as artifact_to_data
 from hellen_axis.iota.public.codec import entity_from_data as entity_from_data
 from hellen_axis.iota.public.codec import entity_to_data as entity_to_data
+from hellen_axis.iota.public.codec import facet_to_data as facet_to_data
 from hellen_axis.iota.public.codec import schema_from_data as schema_from_data
 from hellen_axis.iota.public.codec import schema_to_data as schema_to_data
 from hellen_axis.iota.public.contract_kit import (
@@ -62,6 +63,7 @@ __all__ = [
     "entity_from_data",
     "entity_id_for",
     "entity_to_data",
+    "facet_to_data",
     "make_embedding_artifact",
     "model_key",
     "run_provider_contract",
