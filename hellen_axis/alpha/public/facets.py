@@ -47,6 +47,21 @@ class MeasurableValue:
 
 
 @dataclass(frozen=True, slots=True)
+class TextValue:
+    """Значение текстовой оси: строка; сортировка/поиск — флаги оси."""
+
+    value: str
+
+    def __post_init__(self) -> None:
+        if not self.value or not self.value.strip():
+            raise ValueError("text value must be non-empty")
+
+    @property
+    def kind(self) -> Literal["text"]:
+        return "text"
+
+
+@dataclass(frozen=True, slots=True)
 class ReferenceValue:
     """Значение ссылочной оси: идентификатор другого объекта."""
 
@@ -62,6 +77,12 @@ class ReferenceValue:
 
 
 #: Любое значение фасета. Тег `kind` — единственный способ различения.
-type FacetValue = CategoricalValue | MeasurableValue | ReferenceValue
+type FacetValue = CategoricalValue | MeasurableValue | ReferenceValue | TextValue
 
-__all__ = ["CategoricalValue", "FacetValue", "MeasurableValue", "ReferenceValue"]
+__all__ = [
+    "CategoricalValue",
+    "FacetValue",
+    "MeasurableValue",
+    "ReferenceValue",
+    "TextValue",
+]

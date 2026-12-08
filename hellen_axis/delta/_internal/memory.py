@@ -32,10 +32,10 @@ from hellen_axis.psi.contracts.alpha import (
     QueryResult,
     ReferenceLink,
     ReferenceValue,
-    ScalarDefinition,
     SimilarHit,
     StorageCapability,
     StorageSchema,
+    TextValue,
 )
 from hellen_axis.psi.contracts.beta import (
     validate_artifact,
@@ -43,7 +43,6 @@ from hellen_axis.psi.contracts.beta import (
     validate_axis,
     validate_entity,
     validate_query,
-    validate_scalar,
 )
 from hellen_axis.psi.contracts.iota import (
     EMBEDDING_ROLE,
@@ -61,7 +60,6 @@ MEMORY_CAPABILITIES: frozenset[StorageCapability] = frozenset(
         StorageCapability.QUERY_CATEGORICAL,
         StorageCapability.QUERY_MEASURABLE,
         StorageCapability.QUERY_REFERENCE,
-        StorageCapability.SCALAR_SEARCH,
         StorageCapability.REFERENCE_CHECK,
         StorageCapability.WRITE_BULK,
         StorageCapability.DYNAMIC_AXES,
@@ -115,12 +113,6 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         if errors:
             return errors
         return await self.set_schema(self._schema.with_axis(axis))
-
-    async def add_scalar(self, scalar: ScalarDefinition) -> list[DomainError]:
-        errors = validate_scalar(self._schema, scalar)
-        if errors:
-            return errors
-        return await self.set_schema(self._schema.with_scalar(scalar))
 
     # --------------------------------------------------------------- запись
 
@@ -466,9 +458,6 @@ def _matches(entity: Entity, condition: Filter) -> bool:
     Отсутствие значения — false, кроме `none_of` и `not_exists`. Ось
     `kind` виртуальная: её значение — `Entity.kind`, а не фасет.
     """
-    if condition.op is Operator.SCALAR_EQ:
-        return entity.scalars.get(condition.axis) == str(condition.values[0])
-
     values = (
         (CategoricalValue(value=str(entity.kind)),)
         if condition.axis == KIND_AXIS_NAME
@@ -484,7 +473,7 @@ def _matches(entity: Entity, condition: Filter) -> bool:
 
     if condition.op is Operator.CONTAINS:
         candidate = condition.values[0]
-        return any(_equal(value, candidate) for value in values)
+        return any(_contains(value, candidate) for value in values)
     if condition.op is Operator.ANY_OF:
         return any(_equal(value, candidate) for value in values for candidate in condition.values)
     if condition.op is Operator.NONE_OF:
@@ -503,9 +492,16 @@ def _equal(value: object, candidate: str | float) -> bool:
         return value.value == float(candidate)
     if isinstance(value, ReferenceValue):
         return str(value.target) == candidate
-    if isinstance(value, CategoricalValue):
+    if isinstance(value, CategoricalValue | TextValue):
         return value.value == candidate
     return False  # pragma: no cover - защита от нового типа фасета
+
+
+def _contains(value: object, candidate: str | float) -> bool:
+    """`contains` для текста — вхождение, для остальных — равенство."""
+    if isinstance(value, TextValue):
+        return str(candidate) in value.value
+    return _equal(value, candidate)
 
 
 def _compare(number: float, condition: Filter) -> bool:

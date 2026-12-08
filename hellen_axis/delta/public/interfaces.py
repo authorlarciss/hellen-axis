@@ -23,7 +23,6 @@ from hellen_axis.psi.contracts.alpha import (
     Query,
     QueryResult,
     ReferenceLink,
-    ScalarDefinition,
     SimilarHit,
     StorageCapability,
     StorageSchema,
@@ -53,10 +52,6 @@ class IStorageEngine(ABC):
     @abstractmethod
     async def add_axis(self, axis: AxisDefinition) -> list[DomainError]:
         """Добавить ось. Существующие объекты становятся разреженными (ADR-0010)."""
-
-    @abstractmethod
-    async def add_scalar(self, scalar: ScalarDefinition) -> list[DomainError]:
-        """Добавить текстовое поле в схему."""
 
     @abstractmethod
     async def upsert(self, entity: Entity, *, expected_rev: int | None = None) -> list[DomainError]:

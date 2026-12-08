@@ -39,9 +39,9 @@ from hellen_axis.psi.contracts.alpha import (
     QueryResult,
     ReferenceLink,
     ReferenceValue,
-    ScalarDefinition,
     StorageCapability,
     StorageSchema,
+    TextValue,
     content_hash_of,
     make_artifact,
 )
@@ -62,8 +62,8 @@ CONTRACT_SCHEMA = StorageSchema(
         ),
         AxisDefinition(name="year", kind=AxisKind.MEASURABLE),
         AxisDefinition(name="author", kind=AxisKind.REFERENCE, target=Kind("edit")),
+        AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True),
     ),
-    scalars=(ScalarDefinition(name="title"),),
 )
 
 _PROVENANCE = Provenance(
@@ -101,8 +101,8 @@ CONTRACT_ENTITIES: tuple[Entity, ...] = (
         id=EntityId("a-1"),
         kind=Kind("edit"),
         provenance=_PROVENANCE,
-        scalars={"title": "Alpha"},
         facets={
+            "title": (TextValue(value="Alpha"),),
             "theme": (CategoricalValue(value="cyberpunk"), CategoricalValue(value="noir")),
             "year": (MeasurableValue(value=2024.0),),
             "author": (ReferenceValue(target=EntityId("b-2")),),
@@ -112,8 +112,8 @@ CONTRACT_ENTITIES: tuple[Entity, ...] = (
         id=EntityId("b-2"),
         kind=Kind("edit"),
         provenance=_PROVENANCE,
-        scalars={"title": "Beta"},
         facets={
+            "title": (TextValue(value="Beta"),),
             "theme": (CategoricalValue(value="fantasy"),),
             "year": (MeasurableValue(value=2019.0),),
         },
@@ -122,7 +122,7 @@ CONTRACT_ENTITIES: tuple[Entity, ...] = (
         id=EntityId("c-3"),
         kind=Kind("note"),
         provenance=_PROVENANCE,
-        scalars={"title": "Gamma"},
+        facets={"title": (TextValue(value="Gamma"),)},
     ),
 )
 
@@ -252,10 +252,10 @@ async def _check_facets(engine: IStorageEngine) -> None:
     )
     assert _ids(between) == ["a-1", "b-2"], "between must be inclusive"
 
-    scalar = await engine.query(
-        Query(all=(Filter(axis="title", op=Operator.SCALAR_EQ, values=("Beta",)),))
+    text = await engine.query(
+        Query(all=(Filter(axis="title", op=Operator.CONTAINS, values=("Beta",)),))
     )
-    assert _ids(scalar) == ["b-2"], "scalar_eq must match exactly"
+    assert _ids(text) == ["b-2"], "text contains must match exactly for a single word"
 
 
 async def _check_sparsity(engine: IStorageEngine) -> None:
@@ -517,7 +517,7 @@ async def _check_schema_version(engine: IStorageEngine) -> None:
     assert (
         await engine.upsert(_entity("schema-holder", theme=(CategoricalValue(value="x"),))) == []
     ), "schema holder must be stored"
-    broken = StorageSchema(version=3, scalars=(ScalarDefinition(name="title"),))
+    broken = StorageSchema(version=3, axes=())
     errors = await engine.set_schema(broken)
     assert errors, "set_schema must reject a schema that invalidates existing objects"
     assert (await engine.get_schema()).version == 2, "failed set_schema must not change the schema"
@@ -682,8 +682,10 @@ async def _check_reference_order(engine: IStorageEngine) -> None:
 
 #: Схема для контрактного набора близости: фильтр `where` по теме.
 SIMILARITY_CONTRACT_SCHEMA = StorageSchema(
-    axes=(AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True),),
-    scalars=(ScalarDefinition(name="title"),),
+    axes=(
+        AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True),
+        AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True),
+    ),
 )
 
 #: Происхождение тестовой модели: ключ `test-embedder@1.0`.

@@ -22,7 +22,6 @@ from hellen_axis.beta.public.validation import (
 from hellen_axis.beta.public.validation import validate_axis as validate_axis
 from hellen_axis.beta.public.validation import validate_entity as validate_entity
 from hellen_axis.beta.public.validation import validate_query as validate_query
-from hellen_axis.beta.public.validation import validate_scalar as validate_scalar
 
 __all__ = [
     "EXISTENCE_OPERATORS",
@@ -43,5 +42,4 @@ __all__ = [
     "validate_axis",
     "validate_entity",
     "validate_query",
-    "validate_scalar",
 ]

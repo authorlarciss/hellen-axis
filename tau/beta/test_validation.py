@@ -25,9 +25,9 @@ from hellen_axis.psi.contracts.alpha import (
     Provenance,
     Query,
     ReferenceValue,
-    ScalarDefinition,
     StorageCapability,
     StorageSchema,
+    TextValue,
     make_artifact,
 )
 from hellen_axis.psi.contracts.beta import (
@@ -36,7 +36,6 @@ from hellen_axis.psi.contracts.beta import (
     validate_axis,
     validate_entity,
     validate_query,
-    validate_scalar,
 )
 
 SCHEMA = StorageSchema(
@@ -47,8 +46,8 @@ SCHEMA = StorageSchema(
         ),
         AxisDefinition(name="year", kind=AxisKind.MEASURABLE),
         AxisDefinition(name="author", kind=AxisKind.REFERENCE, target=Kind("edit")),
+        AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True),
     ),
-    scalars=(ScalarDefinition(name="title"),),
 )
 
 CAPS = frozenset(
@@ -56,7 +55,6 @@ CAPS = frozenset(
         StorageCapability.QUERY_CATEGORICAL,
         StorageCapability.QUERY_MEASURABLE,
         StorageCapability.QUERY_REFERENCE,
-        StorageCapability.SCALAR_SEARCH,
         StorageCapability.REFERENCE_CHECK,
         StorageCapability.ARTIFACTS,
     }
@@ -82,32 +80,23 @@ def test_valid_entity() -> None:
     assert (
         validate_entity(
             SCHEMA,
-            entity(theme=(CategoricalValue(value="noir"),)),
+            entity(
+                theme=(CategoricalValue(value="noir"),),
+                title=(TextValue(value="Alpha"),),
+            ),
             capabilities=CAPS,
         )
         == []
     )
 
 
-def test_unknown_axis_and_scalar() -> None:
+def test_unknown_axis() -> None:
     errors = validate_entity(
         SCHEMA,
         entity(unknown=(CategoricalValue(value="x"),)),
         capabilities=CAPS,
     )
     assert codes(errors) == {ErrorCode.UNKNOWN_AXIS}
-
-    errors = validate_entity(
-        SCHEMA,
-        Entity(
-            id=EntityId("e-2"),
-            kind=Kind("edit"),
-            provenance=PROVENANCE,
-            scalars={"unknown": "x"},
-        ),
-        capabilities=CAPS,
-    )
-    assert codes(errors) == {ErrorCode.UNKNOWN_SCALAR}
 
 
 def test_type_and_cardinality() -> None:
@@ -124,6 +113,15 @@ def test_type_and_cardinality() -> None:
         capabilities=CAPS,
     )
     assert codes(errors) == {ErrorCode.CARDINALITY_VIOLATION}
+
+
+def test_text_on_categorical_rejected() -> None:
+    errors = validate_entity(
+        SCHEMA,
+        entity(theme=(TextValue(value="noir"),)),
+        capabilities=CAPS,
+    )
+    assert codes(errors) == {ErrorCode.TYPE_MISMATCH}
 
 
 def test_strict_vocabulary() -> None:
@@ -187,20 +185,10 @@ def test_artifact_capability() -> None:
     }
 
 
-def test_validate_axis_and_scalar() -> None:
+def test_validate_axis() -> None:
     axis = AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL)
     assert codes(validate_axis(SCHEMA, axis)) == {ErrorCode.DUPLICATE_AXIS}
-    assert codes(
-        validate_axis(SCHEMA, AxisDefinition(name="title", kind=AxisKind.CATEGORICAL))
-    ) == {ErrorCode.DUPLICATE_AXIS}
     assert validate_axis(SCHEMA, AxisDefinition(name="language", kind=AxisKind.CATEGORICAL)) == []
-
-    scalar = ScalarDefinition(name="title")
-    assert codes(validate_scalar(SCHEMA, scalar)) == {ErrorCode.DUPLICATE_SCALAR}
-    assert codes(validate_scalar(SCHEMA, ScalarDefinition(name="theme"))) == {
-        ErrorCode.DUPLICATE_SCALAR
-    }
-    assert validate_scalar(SCHEMA, ScalarDefinition(name="subtitle")) == []
 
 
 def test_query_valid() -> None:
@@ -208,7 +196,7 @@ def test_query_valid() -> None:
         all=(
             Filter(axis="theme", op=Operator.CONTAINS, values=("noir",)),
             Filter(axis="year", op=Operator.GTE, values=(2020,)),
-            Filter(axis="title", op=Operator.SCALAR_EQ, values=("Beta",)),
+            Filter(axis="title", op=Operator.CONTAINS, values=("Beta",)),
             Filter(axis="kind", op=Operator.CONTAINS, values=("edit",)),
         )
     )
@@ -218,9 +206,9 @@ def test_query_valid() -> None:
 def test_query_rejections() -> None:
     cases: tuple[tuple[Filter, ErrorCode], ...] = (
         (Filter(axis="missing", op=Operator.EXISTS), ErrorCode.UNKNOWN_AXIS),
-        (Filter(axis="missing", op=Operator.SCALAR_EQ, values=("x",)), ErrorCode.UNKNOWN_SCALAR),
         (Filter(axis="theme", op=Operator.GT, values=(1,)), ErrorCode.TYPE_MISMATCH),
         (Filter(axis="year", op=Operator.CONTAINS, values=("x",)), ErrorCode.TYPE_MISMATCH),
+        (Filter(axis="title", op=Operator.GT, values=(1,)), ErrorCode.TYPE_MISMATCH),
         (Filter(axis="genre", op=Operator.CONTAINS, values=("punk",)), ErrorCode.UNKNOWN_CATEGORY),
     )
     for condition, expected in cases:
@@ -229,19 +217,13 @@ def test_query_rejections() -> None:
 
 
 def test_query_requires_capabilities() -> None:
-    errors = validate_query(
-        SCHEMA,
-        Query(all=(Filter(axis="theme", op=Operator.CONTAINS, values=("noir",)),)),
-        frozenset(),
-    )
-    assert codes(errors) == {ErrorCode.UNSUPPORTED_QUERY}
-
-    errors = validate_query(
-        SCHEMA,
-        Query(all=(Filter(axis="title", op=Operator.SCALAR_EQ, values=("x",)),)),
-        frozenset(),
-    )
-    assert codes(errors) == {ErrorCode.UNSUPPORTED_QUERY}
+    for condition in (
+        Filter(axis="theme", op=Operator.CONTAINS, values=("noir",)),
+        Filter(axis="title", op=Operator.CONTAINS, values=("x",)),
+        Filter(axis="author", op=Operator.CONTAINS, values=("e",)),
+    ):
+        errors = validate_query(SCHEMA, Query(all=(condition,)), frozenset())
+        assert codes(errors) == {ErrorCode.UNSUPPORTED_QUERY}, condition
 
 
 def test_query_any_not_unsupported() -> None:

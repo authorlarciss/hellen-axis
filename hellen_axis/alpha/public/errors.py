@@ -21,10 +21,8 @@ class ErrorCode(StrEnum):
     DANGLING_REFERENCE = "dangling_reference"
     REFERENCE_KIND_MISMATCH = "reference_kind_mismatch"
     UNKNOWN_CATEGORY = "unknown_category"
-    UNKNOWN_SCALAR = "unknown_scalar"
     UNSUPPORTED_QUERY = "unsupported_query"
     DUPLICATE_AXIS = "duplicate_axis"
-    DUPLICATE_SCALAR = "duplicate_scalar"
     DUPLICATE_ENTITY = "duplicate_entity"
     UNSUPPORTED_ARTIFACT = "unsupported_artifact"
     DANGLING_ARTIFACT = "dangling_artifact"
@@ -45,7 +43,6 @@ class DomainError:
     code: ErrorCode
     detail: str
     axis: str | None = None
-    scalar: str | None = None
     entity_id: EntityId | None = None
 
     def __str__(self) -> str:
@@ -53,7 +50,6 @@ class DomainError:
             f"{name}={value}"
             for name, value in (
                 ("axis", self.axis),
-                ("scalar", self.scalar),
                 ("entity", self.entity_id),
             )
             if value is not None

@@ -1,8 +1,7 @@
 """Проверки модели: объект, ось, запрос против схемы (контракт 9).
 
-Чистые функции без состояния: возвращают список `DomainError`, ничего не
-бросают и не пишут (DOMAIN §7). Движок обязан вызывать их перед записью и
-исполнением — тогда семантика не зависит от бэкенда.
+Скаляров нет: текстовые поля — `AxisKind.TEXT`, обычные фасеты. Чистые
+функции без состояния: возвращают список `DomainError`, ничего не бросают.
 """
 
 from __future__ import annotations
@@ -22,7 +21,6 @@ from hellen_axis.psi.contracts.alpha import (
     Operator,
     Query,
     ReferenceValue,
-    ScalarDefinition,
     StorageCapability,
     StorageSchema,
 )
@@ -39,7 +37,7 @@ NUMERIC_OPERATORS: frozenset[Operator] = frozenset(
     }
 )
 
-#: Операторы по множеству значений: категориальные и ссылочные оси.
+#: Операторы по множеству значений: категориальные, ссылочные и текстовые оси.
 SET_OPERATORS: frozenset[Operator] = frozenset(
     {Operator.CONTAINS, Operator.ANY_OF, Operator.NONE_OF}
 )
@@ -52,6 +50,7 @@ KIND_CAPABILITY: dict[AxisKind, StorageCapability] = {
     AxisKind.CATEGORICAL: StorageCapability.QUERY_CATEGORICAL,
     AxisKind.MEASURABLE: StorageCapability.QUERY_MEASURABLE,
     AxisKind.REFERENCE: StorageCapability.QUERY_REFERENCE,
+    AxisKind.TEXT: StorageCapability.QUERY_CATEGORICAL,
 }
 
 #: Оси с числовым порядком: диапазоны и сравнения.
@@ -66,35 +65,6 @@ def validate_axis(schema: StorageSchema, axis: AxisDefinition) -> list[DomainErr
                 code=ErrorCode.DUPLICATE_AXIS,
                 detail="axis already exists",
                 axis=axis.name,
-            )
-        ]
-    if schema.scalar(axis.name) is not None:
-        return [
-            DomainError(
-                code=ErrorCode.DUPLICATE_AXIS,
-                detail="name is already used by a scalar",
-                axis=axis.name,
-            )
-        ]
-    return []
-
-
-def validate_scalar(schema: StorageSchema, scalar: ScalarDefinition) -> list[DomainError]:
-    """Можно ли добавить скаляр в схему (уникальность имени)."""
-    if schema.scalar(scalar.name) is not None:
-        return [
-            DomainError(
-                code=ErrorCode.DUPLICATE_SCALAR,
-                detail="scalar already exists",
-                scalar=scalar.name,
-            )
-        ]
-    if schema.axis(scalar.name) is not None:
-        return [
-            DomainError(
-                code=ErrorCode.DUPLICATE_SCALAR,
-                detail="name is already used by an axis",
-                scalar=scalar.name,
             )
         ]
     return []
@@ -114,26 +84,10 @@ def validate_entity(
     ссылка на отсутствующий объект даёт `DanglingReference`, а ссылка на
     объект другого вида — `ReferenceKindMismatch`. Обе проверки возможны
     только если бэкенд объявил `StorageCapability.REFERENCE_CHECK`.
-
-    `known_artifacts` работает так же для `Entity.artifacts`: адрес,
-    которого нет в хранилище, даёт `DanglingArtifact`, если бэкенд умеет
-    артефакты (`StorageCapability.ARTIFACTS`).
     """
     errors: list[DomainError] = []
-
-    for name in entity.scalars:
-        if schema.scalar(name) is None:
-            errors.append(
-                DomainError(
-                    code=ErrorCode.UNKNOWN_SCALAR,
-                    detail="scalar is not declared in schema",
-                    scalar=name,
-                    entity_id=entity.id,
-                )
-            )
-
-    check_references = known_entities is not None and (
-        StorageCapability.REFERENCE_CHECK in capabilities
+    check_references = (
+        known_entities is not None and StorageCapability.REFERENCE_CHECK in capabilities
     )
     check_artifacts = known_artifacts is not None and StorageCapability.ARTIFACTS in capabilities
 
@@ -258,7 +212,6 @@ def validate_query(
 ) -> list[DomainError]:
     """Проверить запрос против схемы и возможностей бэкенда (ADR-0012)."""
     errors: list[DomainError] = []
-
     if query.requires_unsupported:
         errors.append(
             DomainError(
@@ -266,10 +219,8 @@ def validate_query(
                 detail="any/not are reserved in AST and not supported in v0",
             )
         )
-
     for condition in query.all:
         errors.extend(_check_condition(schema, capabilities, condition))
-
     return errors
 
 
@@ -279,26 +230,6 @@ def _check_condition(
     condition: Filter,
 ) -> list[DomainError]:
     errors: list[DomainError] = []
-
-    if condition.op is Operator.SCALAR_EQ:
-        if schema.scalar(condition.axis) is None:
-            return [
-                DomainError(
-                    code=ErrorCode.UNKNOWN_SCALAR,
-                    detail="scalar is not declared in schema",
-                    scalar=condition.axis,
-                )
-            ]
-        if StorageCapability.SCALAR_SEARCH not in capabilities:
-            return [
-                DomainError(
-                    code=ErrorCode.UNSUPPORTED_QUERY,
-                    detail="backend does not support scalar search",
-                    scalar=condition.axis,
-                )
-            ]
-        return errors
-
     axis = schema.axis(condition.axis)
     if axis is None:
         return [
@@ -351,7 +282,6 @@ def _check_condition(
                     axis=axis.name,
                 )
             )
-
     return errors
 
 
@@ -366,5 +296,4 @@ __all__ = [
     "validate_axis",
     "validate_entity",
     "validate_query",
-    "validate_scalar",
 ]

@@ -26,7 +26,6 @@ class Operator(StrEnum):
     GTE = "gte"
     LTE = "lte"
     BETWEEN = "between"
-    SCALAR_EQ = "scalar_eq"
 
 
 #: Операторы без аргументов.
@@ -41,7 +40,6 @@ UNARY_OPS: frozenset[Operator] = frozenset(
         Operator.LT,
         Operator.GTE,
         Operator.LTE,
-        Operator.SCALAR_EQ,
     }
 )
 
@@ -66,7 +64,7 @@ NUMERIC_OPS: frozenset[Operator] = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class Filter:
-    """Одно условие по оси (или скаляру для `scalar_eq`)."""
+    """Одно условие по оси."""
 
     axis: str
     op: Operator
@@ -92,7 +90,7 @@ class Filter:
             isinstance(value, str | int | float) and not isinstance(value, bool)
             for value in self.values
         ):
-            raise ValueError(f"operator {self.op.value!r} requires scalar values")
+            raise ValueError(f"operator {self.op.value!r} requires string or numeric values")
 
 
 @dataclass(frozen=True, slots=True)

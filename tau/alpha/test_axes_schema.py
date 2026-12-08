@@ -1,4 +1,4 @@
-"""tau/alpha: оси, скаляры и схема с встроенной осью вида."""
+"""tau/alpha: оси и схема с встроенной осью вида; текст — фасет."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from hellen_axis.psi.contracts.alpha import (
     AxisDefinition,
     AxisKind,
     Kind,
-    ScalarDefinition,
     StorageSchema,
 )
 
@@ -18,8 +17,10 @@ from hellen_axis.psi.contracts.alpha import (
 def test_valid_axes() -> None:
     categorical = AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True)
     reference = AxisDefinition(name="author", kind=AxisKind.REFERENCE, target=Kind("person"))
+    text = AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True)
     assert categorical.multi
     assert reference.target == Kind("person")
+    assert text.sortable and text.searchable
 
 
 @pytest.mark.parametrize(
@@ -30,6 +31,8 @@ def test_valid_axes() -> None:
         {"name": "x", "kind": AxisKind.MEASURABLE, "values": ("a",)},
         {"name": "x", "kind": AxisKind.CATEGORICAL, "strict": True},
         {"name": "x", "kind": AxisKind.CATEGORICAL, "values": ("a", "a")},
+        {"name": "x", "kind": AxisKind.CATEGORICAL, "sortable": True},
+        {"name": "x", "kind": AxisKind.TEXT, "searchable": True, "values": ("a",)},
         {"name": "X", "kind": AxisKind.CATEGORICAL},
         {"name": "1x", "kind": AxisKind.CATEGORICAL},
     ],
@@ -37,12 +40,6 @@ def test_valid_axes() -> None:
 def test_invalid_axes(kwargs: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         AxisDefinition(**kwargs)  # type: ignore[arg-type]
-
-
-def test_scalar_name_is_checked() -> None:
-    assert ScalarDefinition(name="title").name == "title"
-    with pytest.raises(ValueError):
-        ScalarDefinition(name="Title")
 
 
 def test_schema_has_builtin_kind_axis() -> None:
@@ -57,7 +54,7 @@ def test_schema_rejects_user_kind_axis() -> None:
         StorageSchema(axes=(AxisDefinition(name=KIND_AXIS_NAME, kind=AxisKind.CATEGORICAL),))
 
 
-def test_schema_rejects_duplicates_and_clashes() -> None:
+def test_schema_rejects_duplicates() -> None:
     with pytest.raises(ValueError, match="duplicate axis"):
         StorageSchema(
             axes=(
@@ -65,26 +62,18 @@ def test_schema_rejects_duplicates_and_clashes() -> None:
                 AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL),
             )
         )
-    with pytest.raises(ValueError, match="both axis and scalar"):
-        StorageSchema(
-            axes=(AxisDefinition(name="title", kind=AxisKind.CATEGORICAL),),
-            scalars=(ScalarDefinition(name="title"),),
-        )
 
 
 def test_schema_derives_new_versions() -> None:
     schema = StorageSchema()
-    with_axis = schema.with_axis(AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL))
-    assert schema.axis("theme") is None
-    assert with_axis.axis("theme") is not None
+    with_axis = schema.with_axis(AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True))
+    assert schema.axis("title") is None
+    assert with_axis.axis("title") is not None
     assert with_axis.version == schema.version
 
-    with_scalar = with_axis.with_scalar(ScalarDefinition(name="title"))
-    assert with_scalar.scalar("title") is not None
-
-    versioned = with_scalar.with_version(2)
+    versioned = with_axis.with_version(2)
     assert versioned.version == 2
-    assert versioned.axis("theme") is not None
+    assert versioned.axis("title") is not None
 
     with pytest.raises(ValueError):
         schema.with_axis(AxisDefinition(name="kind", kind=AxisKind.CATEGORICAL))

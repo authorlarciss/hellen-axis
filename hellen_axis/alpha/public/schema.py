@@ -1,15 +1,14 @@
-"""Схема хранилища: оси, скаляры и версия (DOMAIN §1, контракт 9)."""
+"""Схема хранилища: оси и версия (DOMAIN §1, контракт 9).
+
+Скаляров нет: текстовые поля — это `AxisKind.TEXT`, обычная ось с
+флагами `sortable`/`searchable` (ADR-0003).
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from hellen_axis.alpha.public.axes import (
-    KIND_AXIS_NAME,
-    AxisDefinition,
-    AxisKind,
-    ScalarDefinition,
-)
+from hellen_axis.alpha.public.axes import KIND_AXIS_NAME, AxisDefinition, AxisKind
 
 #: Встроенная ось вида. Есть в любой схеме и не объявляется пользователем.
 KIND_AXIS = AxisDefinition(
@@ -31,7 +30,6 @@ class StorageSchema:
 
     version: int = 1
     axes: tuple[AxisDefinition, ...] = ()
-    scalars: tuple[ScalarDefinition, ...] = ()
 
     def __post_init__(self) -> None:
         if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version < 1:
@@ -44,18 +42,7 @@ class StorageSchema:
         duplicates = sorted({name for name in axis_names if axis_names.count(name) > 1})
         if duplicates:
             raise ValueError(f"duplicate axis names: {duplicates}")
-
-        scalar_names = [scalar.name for scalar in self.scalars]
-        duplicates = sorted({name for name in scalar_names if scalar_names.count(name) > 1})
-        if duplicates:
-            raise ValueError(f"duplicate scalar names: {duplicates}")
-
-        clashes = sorted(set(axis_names) & set(scalar_names))
-        if clashes:
-            raise ValueError(f"names used as both axis and scalar: {clashes}")
-
         object.__setattr__(self, "axes", axes)
-        object.__setattr__(self, "scalars", tuple(self.scalars))
 
     @property
     def user_axes(self) -> tuple[AxisDefinition, ...]:
@@ -66,43 +53,17 @@ class StorageSchema:
         """Определение оси по имени или `None`."""
         return next((axis for axis in self.axes if axis.name == name), None)
 
-    def scalar(self, name: str) -> ScalarDefinition | None:
-        """Определение скаляра по имени или `None`."""
-        return next((scalar for scalar in self.scalars if scalar.name == name), None)
-
     def with_axis(self, axis: AxisDefinition) -> StorageSchema:
         """Копия схемы с добавленной осью (динамические оси, ADR-0010)."""
         if axis.name == KIND_AXIS_NAME:
             raise ValueError(f"axis {KIND_AXIS_NAME!r} is built-in")
         if self.axis(axis.name) is not None:
             raise ValueError(f"axis {axis.name!r} already exists")
-        if self.scalar(axis.name) is not None:
-            raise ValueError(f"name {axis.name!r} is already a scalar")
-        return StorageSchema(
-            version=self.version,
-            axes=(*self.user_axes, axis),
-            scalars=self.scalars,
-        )
-
-    def with_scalar(self, scalar: ScalarDefinition) -> StorageSchema:
-        """Копия схемы с добавленным скаляром."""
-        if self.scalar(scalar.name) is not None:
-            raise ValueError(f"scalar {scalar.name!r} already exists")
-        if self.axis(scalar.name) is not None:
-            raise ValueError(f"name {scalar.name!r} is already an axis")
-        return StorageSchema(
-            version=self.version,
-            axes=self.user_axes,
-            scalars=(*self.scalars, scalar),
-        )
+        return StorageSchema(version=self.version, axes=(*self.user_axes, axis))
 
     def with_version(self, version: int) -> StorageSchema:
         """Копия схемы с другой версией (результат миграции)."""
-        return StorageSchema(
-            version=version,
-            axes=self.user_axes,
-            scalars=self.scalars,
-        )
+        return StorageSchema(version=version, axes=self.user_axes)
 
 
 __all__ = ["KIND_AXIS", "StorageSchema"]

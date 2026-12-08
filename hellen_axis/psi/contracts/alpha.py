@@ -38,10 +38,10 @@ from hellen_axis.alpha.public import Query as Query
 from hellen_axis.alpha.public import QueryResult as QueryResult
 from hellen_axis.alpha.public import ReferenceLink as ReferenceLink
 from hellen_axis.alpha.public import ReferenceValue as ReferenceValue
-from hellen_axis.alpha.public import ScalarDefinition as ScalarDefinition
 from hellen_axis.alpha.public import SimilarHit as SimilarHit
 from hellen_axis.alpha.public import StorageCapability as StorageCapability
 from hellen_axis.alpha.public import StorageSchema as StorageSchema
+from hellen_axis.alpha.public import TextValue as TextValue
 from hellen_axis.alpha.public import artifact_address as artifact_address
 from hellen_axis.alpha.public import content_hash_of as content_hash_of
 from hellen_axis.alpha.public import entity_address as entity_address
@@ -86,8 +86,8 @@ __all__ = [
     "QueryResult",
     "ReferenceLink",
     "ReferenceValue",
-    "ScalarDefinition",
     "SimilarHit",
+    "TextValue",
     "StorageCapability",
     "StorageSchema",
     "artifact_address",

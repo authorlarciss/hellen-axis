@@ -22,7 +22,6 @@ from hellen_axis.psi.contracts.alpha import (
     Query,
     QueryResult,
     ReferenceLink,
-    ScalarDefinition,
     SimilarHit,
     StorageCapability,
     StorageSchema,
@@ -50,9 +49,6 @@ class Core:
 
     async def add_axis(self, axis: AxisDefinition) -> list[DomainError]:
         return await self.storage.add_axis(axis)
-
-    async def add_scalar(self, scalar: ScalarDefinition) -> list[DomainError]:
-        return await self.storage.add_scalar(scalar)
 
     async def upsert(self, entity: Entity, *, expected_rev: int | None = None) -> list[DomainError]:
         return await self.storage.upsert(entity, expected_rev=expected_rev)

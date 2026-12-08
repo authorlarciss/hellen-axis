@@ -27,8 +27,8 @@ from hellen_axis.psi.contracts.alpha import (
     MeasurableValue,
     Origin,
     ReferenceValue,
-    ScalarDefinition,
     StorageSchema,
+    TextValue,
 )
 
 Json = dict[str, Any]
@@ -64,6 +64,13 @@ def _dict(data: dict[str, Any], key: str) -> Json:
     return cast(Json, value)
 
 
+def _flag(data: dict[str, Any], key: str) -> bool:
+    value = data.get(key, False)
+    if not isinstance(value, bool):
+        raise ValueError(f"{key}: expected bool")
+    return value
+
+
 def _list(data: dict[str, Any], key: str) -> list[Any]:
     value = data.get(key)
     if not isinstance(value, list):
@@ -89,6 +96,8 @@ def axis_to_data(axis: AxisDefinition) -> Json:
         "target": None if axis.target is None else str(axis.target),
         "strict": axis.strict,
         "values": list(axis.values),
+        "sortable": axis.sortable,
+        "searchable": axis.searchable,
         "description": axis.description,
     }
 
@@ -102,23 +111,16 @@ def axis_from_data(data: Json) -> AxisDefinition:
         target=None if target is None else Kind(target),
         strict=_bool(data, "strict"),
         values=tuple(str(value) for value in _list(data, "values")),
+        sortable=_flag(data, "sortable"),
+        searchable=_flag(data, "searchable"),
         description=_opt_str(data, "description"),
     )
-
-
-def scalar_to_data(scalar: ScalarDefinition) -> Json:
-    return {"name": scalar.name, "description": scalar.description}
-
-
-def scalar_from_data(data: Json) -> ScalarDefinition:
-    return ScalarDefinition(name=_str(data, "name"), description=_opt_str(data, "description"))
 
 
 def schema_to_data(schema: StorageSchema) -> Json:
     return {
         "version": schema.version,
         "axes": [axis_to_data(axis) for axis in schema.user_axes],
-        "scalars": [scalar_to_data(scalar) for scalar in schema.scalars],
     }
 
 
@@ -129,7 +131,6 @@ def schema_from_data(data: Json) -> StorageSchema:
     return StorageSchema(
         version=version,
         axes=tuple(axis_from_data(item) for item in _list(data, "axes")),
-        scalars=tuple(scalar_from_data(item) for item in _list(data, "scalars")),
     )
 
 
@@ -196,6 +197,8 @@ def facet_to_data(value: FacetValue) -> Json:
         return {"kind": "measurable", "value": value.value, "unit": value.unit}
     if isinstance(value, ReferenceValue):
         return {"kind": "reference", "target": str(value.target)}
+    if isinstance(value, TextValue):
+        return {"kind": "text", "value": value.value}
     raise TypeError(f"unsupported facet value {value!r}")
 
 
@@ -210,6 +213,8 @@ def facet_from_data(data: Json) -> FacetValue:
         return MeasurableValue(value=float(value), unit=_opt_str(data, "unit"))
     if kind == "reference":
         return ReferenceValue(target=EntityId(_str(data, "target")))
+    if kind == "text":
+        return TextValue(value=_str(data, "value"))
     raise ValueError(f"unknown facet kind {kind!r}")
 
 
@@ -266,7 +271,6 @@ def entity_to_data(entity: Entity) -> Json:
         "kind": str(entity.kind),
         "provenance": provenance_to_data(entity.provenance),
         "capabilities": sorted(capability.value for capability in entity.capabilities),
-        "scalars": dict(entity.scalars),
         "facets": {
             axis: [facet_to_data(value) for value in values]
             for axis, values in entity.facets.items()
@@ -308,7 +312,6 @@ def entity_from_data(data: Json) -> Entity:
         kind=Kind(_str(data, "kind")),
         provenance=provenance_from_data(_dict(data, "provenance")),
         capabilities=_capabilities_from_data(data),
-        scalars={str(key): str(value) for key, value in _dict(data, "scalars").items()},
         facets=_facets_from_data(data),
         owners={str(axis): FacetOwner(str(owner)) for axis, owner in _dict(data, "owners").items()},
         derived_by={
@@ -342,8 +345,6 @@ __all__ = [
     "origin_to_data",
     "provenance_from_data",
     "provenance_to_data",
-    "scalar_from_data",
-    "scalar_to_data",
     "schema_from_data",
     "schema_to_data",
 ]

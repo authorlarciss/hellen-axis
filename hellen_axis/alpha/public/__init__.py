@@ -23,7 +23,6 @@ from hellen_axis.alpha.public.axes import KIND_AXIS_NAME as KIND_AXIS_NAME
 from hellen_axis.alpha.public.axes import NAME_RE as NAME_RE
 from hellen_axis.alpha.public.axes import AxisDefinition as AxisDefinition
 from hellen_axis.alpha.public.axes import AxisKind as AxisKind
-from hellen_axis.alpha.public.axes import ScalarDefinition as ScalarDefinition
 from hellen_axis.alpha.public.capabilities import StorageCapability as StorageCapability
 from hellen_axis.alpha.public.entities import Entity as Entity
 from hellen_axis.alpha.public.errors import DomainError as DomainError
@@ -32,6 +31,7 @@ from hellen_axis.alpha.public.facets import CategoricalValue as CategoricalValue
 from hellen_axis.alpha.public.facets import FacetValue as FacetValue
 from hellen_axis.alpha.public.facets import MeasurableValue as MeasurableValue
 from hellen_axis.alpha.public.facets import ReferenceValue as ReferenceValue
+from hellen_axis.alpha.public.facets import TextValue as TextValue
 from hellen_axis.alpha.public.features import ClientProfile as ClientProfile
 from hellen_axis.alpha.public.features import FeatureManifest as FeatureManifest
 from hellen_axis.alpha.public.features import FeatureVariant as FeatureVariant
@@ -95,8 +95,8 @@ __all__ = [
     "QueryResult",
     "ReferenceLink",
     "ReferenceValue",
-    "ScalarDefinition",
     "SimilarHit",
+    "TextValue",
     "StorageCapability",
     "StorageSchema",
     "artifact_address",

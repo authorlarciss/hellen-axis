@@ -21,7 +21,6 @@ from hellen_axis.psi.contracts.alpha import (
     AxisDefinition,
     DomainError,
     Entity,
-    ScalarDefinition,
     StorageSchema,
 )
 from hellen_axis.psi.contracts.iota import (
@@ -152,12 +151,6 @@ class SqliteStorage(MemoryStorage):
 
     async def add_axis(self, axis: AxisDefinition) -> list[DomainError]:
         errors = await super().add_axis(axis)
-        if not errors:
-            self._save()
-        return errors
-
-    async def add_scalar(self, scalar: ScalarDefinition) -> list[DomainError]:
-        errors = await super().add_scalar(scalar)
         if not errors:
             self._save()
         return errors

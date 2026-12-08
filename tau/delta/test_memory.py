@@ -20,7 +20,6 @@ from hellen_axis.psi.contracts.alpha import (
     Operator,
     Provenance,
     Query,
-    ScalarDefinition,
     StorageCapability,
     StorageSchema,
 )
@@ -102,7 +101,7 @@ async def test_set_schema_persists_and_rejects_invalid() -> None:
     assert await storage.set_schema(migrated) == []
     assert (await storage.get_schema()).version == 2
 
-    broken = StorageSchema(version=3, scalars=(ScalarDefinition(name="title"),))
+    broken = StorageSchema(version=3, axes=())
     errors = await storage.set_schema(broken)
     assert errors
     assert (await storage.get_schema()).version == 2
@@ -133,7 +132,6 @@ def test_memory_declares_full_capabilities() -> None:
         StorageCapability.QUERY_CATEGORICAL,
         StorageCapability.QUERY_MEASURABLE,
         StorageCapability.QUERY_REFERENCE,
-        StorageCapability.SCALAR_SEARCH,
         StorageCapability.REFERENCE_CHECK,
         StorageCapability.WRITE_BULK,
         StorageCapability.DYNAMIC_AXES,

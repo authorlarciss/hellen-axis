@@ -18,7 +18,6 @@ class StorageCapability(StrEnum):
     QUERY_CATEGORICAL = "query_categorical"
     QUERY_MEASURABLE = "query_measurable"
     QUERY_REFERENCE = "query_reference"
-    SCALAR_SEARCH = "scalar_search"
     REFERENCE_CHECK = "reference_check"
     WRITE_BULK = "write_bulk"
     DYNAMIC_AXES = "dynamic_axes"

@@ -1,4 +1,4 @@
-"""Объект модели: скаляры, разреженные фасеты, провенанс (DOMAIN §3)."""
+"""Объект модели: разреженные фасеты и провенанс (DOMAIN §3)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from hellen_axis.alpha.public.facets import (
     FacetValue,
     MeasurableValue,
     ReferenceValue,
+    TextValue,
 )
 from hellen_axis.alpha.public.ids import EntityId, entity_address
 from hellen_axis.alpha.public.provenance import Derivation, FacetOwner, Origin
@@ -26,7 +27,7 @@ from hellen_axis.alpha.public.provenance import Derivation, FacetOwner, Origin
 
 @dataclass(frozen=True, slots=True)
 class Entity:
-    """Универсальная единица данных: скаляры + разреженные фасеты.
+    """Универсальная единица данных: разреженные фасеты.
 
     Инварианты уровня DTO: фасет непустой, владелец и производность
     указывают только на существующие фасеты, `kind` не дублируется
@@ -38,7 +39,6 @@ class Entity:
     kind: Kind
     provenance: Provenance
     capabilities: frozenset[Capability] = frozenset({Capability.READONLY})
-    scalars: dict[str, str] = field(default_factory=dict)
     facets: dict[str, tuple[FacetValue, ...]] = field(default_factory=dict)
     owners: dict[str, FacetOwner] = field(default_factory=dict)
     derived_by: dict[str, Derivation] = field(default_factory=dict)
@@ -58,12 +58,6 @@ class Entity:
             raise TypeError("entity.capabilities must be an iterable of Capability")
         object.__setattr__(self, "capabilities", parse_capabilities(self.capabilities))
 
-        for name, value in self.scalars.items():
-            if not name:
-                raise ValueError("scalar name must be non-empty")
-            if not isinstance(value, str):
-                raise TypeError(f"scalar {name!r} must be a string")
-
         facets: dict[str, tuple[FacetValue, ...]] = {}
         for name, values in self.facets.items():
             if not name:
@@ -73,11 +67,13 @@ class Entity:
             if not values:
                 raise ValueError(f"entity {self.id!r}: facet {name!r} has no values")
             for facet_value in values:
-                if not isinstance(facet_value, CategoricalValue | MeasurableValue | ReferenceValue):
+                if not isinstance(
+                    facet_value,
+                    CategoricalValue | MeasurableValue | ReferenceValue | TextValue,
+                ):
                     raise TypeError(f"facet {name!r}: unsupported value {facet_value!r}")
             facets[name] = tuple(values)
         object.__setattr__(self, "facets", facets)
-        object.__setattr__(self, "scalars", dict(self.scalars))
 
         stray_owners = sorted(set(self.owners) - set(facets))
         if stray_owners:

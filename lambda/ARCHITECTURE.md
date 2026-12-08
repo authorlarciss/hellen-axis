@@ -8,7 +8,7 @@
 
 Ядро умеет:
 
-1. описывать измерения (`AxisDefinition`, `ScalarDefinition`) и схему
+1. описывать измерения (`AxisDefinition`) и схему
    (`StorageSchema`) как данные с версией;
 2. проверять объекты и запросы против схемы (`beta`);
 3. хранить объекты, артефакты и обратные ссылки через порты (`delta`);
@@ -27,6 +27,7 @@
 | `Capability` объекта и `StorageCapability` бэкенда — разные словари | `alpha/capabilities.py` |
 | Проверка `reference.target` против `kind` цели | `beta/validation.py` |
 | DTO на dataclasses, без pydantic | все `alpha/public/*.py` |
+| Скаляры убраны: текст — `AxisKind.TEXT` с флагами | `alpha/axes.py`, `alpha/facets.py` |
 
 `kind` не дублируется фасетом: `Entity.kind` — единственное значение,
 `Entity.facets["kind"]` запрещён. Ось `kind` есть в любой схеме и не может
@@ -60,8 +61,8 @@
 - `kind: Kind` — вид из алфавита;
 - `provenance: Provenance` — `actor`, `source`, tz-aware `at`;
 - `capabilities: frozenset[Capability]` — по умолчанию `readonly`;
-- `scalars: dict[str, str]` — только объявленные в схеме;
 - `facets: dict[str, tuple[FacetValue, ...]]` — разреженный словарь;
+  текстовые поля — `TextValue` на оси `TEXT`, а не отдельный скаляр;
 - `owners: dict[str, FacetOwner]` — `source|user|analysis` (отсутствие = `user`);
 - `derived_by: dict[str, Derivation]` — плагин/версия/время производного фасета;
 - `artifacts: dict[str, ArtifactRef]` — ссылки на байты по sha256;
@@ -69,14 +70,14 @@
 - `deleted_at: datetime | None` — tombstone;
 - `rev: int` — ревизия, ставит бэкенд (ADR-0024).
 
-`FacetValue` — union `CategoricalValue | MeasurableValue | ReferenceValue`.
+`FacetValue` — union `CategoricalValue | MeasurableValue | ReferenceValue | TextValue`.
 Ось `reference` объявляет `target: Kind`; валидация проверяет и
 существование цели (`DanglingReference`), и её вид (`ReferenceKindMismatch`),
 если бэкенд умеет `REFERENCE_CHECK`.
 
 ## Схема и миграции
 
-`StorageSchema` содержит `version`, пользовательские `axes` и `scalars`.
+`StorageSchema` содержит `version` и пользовательские `axes`; скаляров нет.
 Встроенная `kind` добавляется конструктором. `set_schema` сохраняет схему
 только если все существующие объекты остаются валидными. `migrate_schema`
 применяет цепочку `SchemaMigration(from_version, to_version, transform)`;
@@ -101,7 +102,8 @@
 
 `Query(all=(Filter(...), ...))`; `any`/`not` зарезервированы и дают
 `UnsupportedQuery`. Операторы: `contains`, `any_of`, `none_of`, `exists`,
-`not_exists`, `eq/gt/lt/gte/lte/between`, `scalar_eq`. `!=` не вводится.
+`not_exists`, `eq/gt/lt/gte/lte/between`. `!=` не вводится. Для текста
+`contains` — вхождение, `any_of`/`none_of` — равенство.
 `kind` участвует в запросах как обычная категориальная ось, но её значение
 берётся из `Entity.kind`.
 

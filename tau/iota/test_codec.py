@@ -22,8 +22,8 @@ from hellen_axis.psi.contracts.alpha import (
     Origin,
     Provenance,
     ReferenceValue,
-    ScalarDefinition,
     StorageSchema,
+    TextValue,
     make_artifact,
 )
 from hellen_axis.psi.contracts.iota import (
@@ -44,8 +44,8 @@ def rich_entity() -> Entity:
         kind=Kind("note"),
         provenance=Provenance(actor=Actor.AGENT, source="runtime", at=NOW),
         capabilities=frozenset({Capability.EDITABLE, Capability.ARTIFACTS}),
-        scalars={"title": "Alpha"},
         facets={
+            "title": (TextValue(value="Alpha"),),
             "theme": (CategoricalValue(value="noir"),),
             "year": (MeasurableValue(value=2024, unit="year"),),
             "author": (ReferenceValue(target=EntityId("p-1")),),
@@ -69,8 +69,10 @@ def rich_entity() -> Entity:
 def test_schema_roundtrip() -> None:
     schema = StorageSchema(
         version=2,
-        axes=(AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True),),
-        scalars=(ScalarDefinition(name="title"),),
+        axes=(
+            AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True),
+            AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True),
+        ),
     )
     assert schema_from_data(schema_to_data(schema)) == schema
 
