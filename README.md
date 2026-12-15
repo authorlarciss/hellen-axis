@@ -46,6 +46,12 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+## Legacy storage
+
+Физический storage выносится в `hellen-storage`; `hellen_axis.delta` и
+contract-kit пока остаются legacy-совместимостью. См.
+[`lambda/STORAGE_LEGACY.md`](lambda/STORAGE_LEGACY.md).
+
 ## Границы
 
 - DTO — `dataclasses` без pydantic: модель не тянет зависимость, которую
