@@ -1,7 +1,8 @@
 # Legacy storage shim в hellen-axis
 
-Физический storage выносится в отдельный проект `hellen-storage`.
-В `hellen-axis` пока остаются:
+Физический storage вынесен в отдельный проект `hellen-storage`:
+Memory/JSON/SQLite, contract-kit, codec и embeddings уже живут там.
+В `hellen-axis` пока остаются legacy-копии для старых тестов/потребителей:
 
 - `hellen_axis.delta` (`IStorageEngine`, `MemoryStorage`, `JsonStorage`,
   `SqliteStorage`, `DeltaResolver`) — legacy-совместимость для текущих
@@ -16,5 +17,5 @@
   зависимостей только `hellen-storage -> hellen-axis`;
 - после переключения `agora`/`runtime`/потребителей legacy-слой будет
   помечен deprecated и удалён;
-- новые storage-порты, Memory/JSON/SQLite и contract-kit развиваются в
+- новые storage-порты, Memory/JSON/SQLite, codec и contract-kit развиваются в
   `~/Projects/Hellenic/hellen-storage`.
