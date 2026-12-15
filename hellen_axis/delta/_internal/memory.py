@@ -43,6 +43,7 @@ from hellen_axis.psi.contracts.beta import (
     validate_artifact_capability,
     validate_axis,
     validate_entity,
+    validate_mutation,
     validate_query,
 )
 from hellen_axis.psi.contracts.iota import (
@@ -123,6 +124,9 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         conflict = _conflict(stored, expected_rev, entity.id)
         if conflict is not None:
             return [conflict]
+        policy_errors = validate_mutation(self._schema, stored, entity)
+        if policy_errors:
+            return policy_errors
         stamped = replace(entity, rev=(stored.rev + 1) if stored else 1)
         known = {**self._entities, stamped.id: stamped}
         errors = validate_entity(
@@ -159,6 +163,8 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         known = {**self._entities, **{entity.id: entity for entity in entities}}
         errors: list[DomainError] = []
         for entity in entities:
+            stored = self._entities.get(entity.id)
+            errors.extend(validate_mutation(self._schema, stored, entity))
             errors.extend(
                 validate_entity(
                     self._schema,

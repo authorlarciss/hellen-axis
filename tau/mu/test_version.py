@@ -11,7 +11,7 @@ def test_version() -> None:
 
 
 def test_contract_version() -> None:
-    assert CONTRACT_VERSION == 10
+    assert CONTRACT_VERSION == 11
 
 
 def test_package_root_exports_version() -> None:

@@ -29,6 +29,7 @@ from hellen_axis.psi.contracts.delta import (
     UnsupportedCapabilityError,
 )
 from hellen_axis.psi.contracts.iota import (
+    run_policy_contract,
     run_reference_index_contract,
     run_similarity_index_contract,
     run_storage_contract,
@@ -60,6 +61,10 @@ async def test_reference_contract() -> None:
 
 async def test_similarity_contract() -> None:
     await run_similarity_index_contract(lambda schema: resolver().make_memory_storage(schema))
+
+
+async def test_policy_contract() -> None:
+    await run_policy_contract(lambda schema: resolver().make_memory_storage(schema))
 
 
 async def test_provenance_and_kind_survive() -> None:

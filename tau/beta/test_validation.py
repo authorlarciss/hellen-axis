@@ -15,13 +15,16 @@ from hellen_axis.psi.contracts.alpha import (
     Capability,
     CategoricalValue,
     DateValue,
+    DeleteMode,
     DomainError,
     Entity,
     EntityId,
     ErrorCode,
     Filter,
     Kind,
+    KindPolicy,
     MeasurableValue,
+    MutationMode,
     Operator,
     Provenance,
     Query,
@@ -36,6 +39,7 @@ from hellen_axis.psi.contracts.beta import (
     validate_artifact_capability,
     validate_axis,
     validate_entity,
+    validate_mutation,
     validate_query,
 )
 
@@ -261,3 +265,52 @@ def test_entity_capabilities_are_alphabet_values(capability: Capability) -> None
         capabilities=frozenset({capability}),
     )
     assert capability in stored.capabilities
+
+
+def policy_entity(entity_id: str, kind: str, *, deleted: bool = False) -> Entity:
+    return Entity(
+        id=EntityId(entity_id),
+        kind=Kind(kind),
+        provenance=PROVENANCE,
+        facets={"theme": (CategoricalValue(value="x"),)},
+        deleted_at=datetime(2026, 1, 1, tzinfo=UTC) if deleted else None,
+    )
+
+
+def test_validate_mutation_policies() -> None:
+    schema = StorageSchema(
+        axes=(AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL),),
+        kind_policies=(
+            KindPolicy(
+                kind=Kind("append_only"),
+                mutation=MutationMode.APPEND_ONLY,
+                delete=DeleteMode.FORBID,
+            ),
+            KindPolicy(
+                kind=Kind("immutable"),
+                mutation=MutationMode.IMMUTABLE,
+                delete=DeleteMode.TOMBSTONE,
+            ),
+            KindPolicy(
+                kind=Kind("locked"),
+                mutation=MutationMode.IMMUTABLE,
+                delete=DeleteMode.FORBID,
+            ),
+        ),
+    )
+    existing = policy_entity("e-1", "edit")
+    assert validate_mutation(schema, existing, existing) == []
+    append = policy_entity("a-1", "append_only")
+    assert codes(validate_mutation(schema, append, append)) == {ErrorCode.APPEND_ONLY_OBJECT}
+    immutable = policy_entity("i-1", "immutable")
+    assert codes(validate_mutation(schema, immutable, immutable)) == {ErrorCode.IMMUTABLE_OBJECT}
+    assert (
+        validate_mutation(schema, immutable, policy_entity("i-1", "immutable", deleted=True)) == []
+    )
+    locked = policy_entity("l-1", "locked")
+    assert codes(
+        validate_mutation(schema, locked, policy_entity("l-1", "locked", deleted=True))
+    ) == {ErrorCode.DELETE_FORBIDDEN}
+    assert codes(validate_mutation(schema, None, policy_entity("new", "locked", deleted=True))) == {
+        ErrorCode.DELETE_FORBIDDEN
+    }

@@ -10,13 +10,14 @@
 |---|---|
 | `Entity` | `id`, `kind`, объектный `provenance`, разреженные фасеты, ревизия |
 | `AxisDefinition` | `categorical`, `measurable`, `reference`, `text`; `multi`, `strict`, `target`, `sortable`/`searchable` |
-| `StorageSchema` | оси и версия схемы; `kind` — встроенная категориальная ось |
+| `StorageSchema` | оси, версия схемы и `kind_policies`; `kind` — встроенная категориальная ось |
+| `KindPolicy` | `MUTABLE` / `APPEND_ONLY` / `IMMUTABLE`; `TOMBSTONE` / `FORBID` |
 | `Query` / `Filter` | дерево `all`, `any`/`not` зарезервированы; `none_of` вместо `!=` |
 | `IStorageEngine` | порт хранения: объекты, артефакты, ревизии, схема |
 | `IProvider` | живой read-only источник, в отличие от копирующего `IEntitySource` |
 | `run_*_contract` | контрактные наборы для бэкендов, ссылок, близости и провайдеров |
 
-Контракт поверхности — **10** (`CONTRACT_VERSION`). Текст — не скаляр, а `AxisKind.TEXT` (ADR-0003). `AxisKind.DATE` — UTC milliseconds int64. `kind` — открытая строка
+Контракт поверхности — **11** (`CONTRACT_VERSION`). Текст — не скаляр, а `AxisKind.TEXT` (ADR-0003). `AxisKind.DATE` — UTC milliseconds int64. `kind` — открытая строка
 из алфавита и одновременно категориальная ось: запрос `kind contains note`
 не перебирает объекты вручную.
 

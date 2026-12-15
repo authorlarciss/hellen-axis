@@ -20,6 +20,7 @@ from hellen_axis.alpha.public import Capability as Capability
 from hellen_axis.alpha.public import CategoricalValue as CategoricalValue
 from hellen_axis.alpha.public import ClientProfile as ClientProfile
 from hellen_axis.alpha.public import DateValue as DateValue
+from hellen_axis.alpha.public import DeleteMode as DeleteMode
 from hellen_axis.alpha.public import Derivation as Derivation
 from hellen_axis.alpha.public import DomainError as DomainError
 from hellen_axis.alpha.public import Entity as Entity
@@ -31,7 +32,9 @@ from hellen_axis.alpha.public import FeatureManifest as FeatureManifest
 from hellen_axis.alpha.public import FeatureVariant as FeatureVariant
 from hellen_axis.alpha.public import Filter as Filter
 from hellen_axis.alpha.public import Kind as Kind
+from hellen_axis.alpha.public import KindPolicy as KindPolicy
 from hellen_axis.alpha.public import MeasurableValue as MeasurableValue
+from hellen_axis.alpha.public import MutationMode as MutationMode
 from hellen_axis.alpha.public import Operator as Operator
 from hellen_axis.alpha.public import Origin as Origin
 from hellen_axis.alpha.public import Provenance as Provenance
@@ -69,6 +72,7 @@ __all__ = [
     "CategoricalValue",
     "DateValue",
     "ClientProfile",
+    "DeleteMode",
     "Derivation",
     "DomainError",
     "Entity",
@@ -80,7 +84,9 @@ __all__ = [
     "FeatureVariant",
     "Filter",
     "Kind",
+    "KindPolicy",
     "MeasurableValue",
+    "MutationMode",
     "Operator",
     "Origin",
     "Provenance",

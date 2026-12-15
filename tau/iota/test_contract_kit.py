@@ -29,6 +29,7 @@ from hellen_axis.psi.contracts.iota import (
     entity_id_for,
     make_embedding_artifact,
     model_key,
+    run_policy_contract,
     run_provider_contract,
     run_reference_index_contract,
     run_similarity_index_contract,
@@ -46,6 +47,10 @@ async def test_storage_contract() -> None:
 
 async def test_reference_contract() -> None:
     await run_reference_index_contract(storage)
+
+
+async def test_policy_contract() -> None:
+    await run_policy_contract(storage)
 
 
 async def test_similarity_contract() -> None:

@@ -20,12 +20,15 @@ from hellen_axis.psi.contracts.alpha import (
     AxisKind,
     CategoricalValue,
     DateValue,
+    DeleteMode,
     Derivation,
     Entity,
     EntityId,
     FacetOwner,
     FacetValue,
+    KindPolicy,
     MeasurableValue,
+    MutationMode,
     Origin,
     ReferenceValue,
     StorageSchema,
@@ -133,10 +136,27 @@ def axis_from_data(data: Json) -> AxisDefinition:
     )
 
 
+def policy_to_data(policy: KindPolicy) -> Json:
+    return {
+        "kind": str(policy.kind),
+        "mutation": policy.mutation.value,
+        "delete": policy.delete.value,
+    }
+
+
+def policy_from_data(data: Json) -> KindPolicy:
+    return KindPolicy(
+        kind=Kind(_str(data, "kind")),
+        mutation=MutationMode(_str(data, "mutation")),
+        delete=DeleteMode(_str(data, "delete")),
+    )
+
+
 def schema_to_data(schema: StorageSchema) -> Json:
     return {
         "version": schema.version,
         "axes": [axis_to_data(axis) for axis in schema.user_axes],
+        "kind_policies": [policy_to_data(policy) for policy in schema.kind_policies],
     }
 
 
@@ -144,9 +164,13 @@ def schema_from_data(data: Json) -> StorageSchema:
     version = data.get("version", 1)
     if not isinstance(version, int) or isinstance(version, bool):
         raise ValueError("schema.version: expected integer")
+    raw_policies = data.get("kind_policies", [])
+    if not isinstance(raw_policies, list):
+        raise ValueError("schema.kind_policies: expected list")
     return StorageSchema(
         version=version,
         axes=tuple(axis_from_data(item) for item in _list(data, "axes")),
+        kind_policies=tuple(policy_from_data(item) for item in raw_policies),
     )
 
 
@@ -367,6 +391,8 @@ __all__ = [
     "origin_from_data",
     "origin_to_data",
     "provenance_from_data",
+    "policy_from_data",
+    "policy_to_data",
     "provenance_to_data",
     "schema_from_data",
     "schema_to_data",

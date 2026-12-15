@@ -14,12 +14,15 @@ from hellen_axis.psi.contracts.alpha import (
     Capability,
     CategoricalValue,
     DateValue,
+    DeleteMode,
     Derivation,
     Entity,
     EntityId,
     FacetOwner,
     Kind,
+    KindPolicy,
     MeasurableValue,
+    MutationMode,
     Origin,
     Provenance,
     ReferenceValue,
@@ -84,6 +87,13 @@ def test_schema_roundtrip() -> None:
             AxisDefinition(name="created", kind=AxisKind.DATE, sortable=True),
             AxisDefinition(name="duration", kind=AxisKind.MEASURABLE, unit="ms"),
         ),
+        kind_policies=(
+            KindPolicy(
+                kind=Kind("agent.turn"),
+                mutation=MutationMode.APPEND_ONLY,
+                delete=DeleteMode.FORBID,
+            ),
+        ),
     )
     assert schema_from_data(schema_to_data(schema)) == schema
 
@@ -113,6 +123,7 @@ def test_legacy_axis_data_defaults_new_fields() -> None:
     assert axis.display is True
     assert axis.required is False
     assert axis.unit is None
+    assert schema.kind_policies == ()
 
 
 def test_entity_roundtrip() -> None:

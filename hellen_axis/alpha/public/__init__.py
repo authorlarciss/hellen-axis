@@ -41,6 +41,9 @@ from hellen_axis.alpha.public.ids import EntityId as EntityId
 from hellen_axis.alpha.public.ids import artifact_address as artifact_address
 from hellen_axis.alpha.public.ids import entity_address as entity_address
 from hellen_axis.alpha.public.links import ReferenceLink as ReferenceLink
+from hellen_axis.alpha.public.policy import DeleteMode as DeleteMode
+from hellen_axis.alpha.public.policy import KindPolicy as KindPolicy
+from hellen_axis.alpha.public.policy import MutationMode as MutationMode
 from hellen_axis.alpha.public.provenance import Derivation as Derivation
 from hellen_axis.alpha.public.provenance import FacetOwner as FacetOwner
 from hellen_axis.alpha.public.provenance import Origin as Origin
@@ -78,6 +81,7 @@ __all__ = [
     "CategoricalValue",
     "DateValue",
     "ClientProfile",
+    "DeleteMode",
     "Derivation",
     "DomainError",
     "Entity",
@@ -89,7 +93,9 @@ __all__ = [
     "FeatureVariant",
     "Filter",
     "Kind",
+    "KindPolicy",
     "MeasurableValue",
+    "MutationMode",
     "Operator",
     "Origin",
     "Provenance",

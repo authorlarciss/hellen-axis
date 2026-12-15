@@ -17,6 +17,7 @@ from hellen_axis.beta.public import validate_artifact as validate_artifact
 from hellen_axis.beta.public import validate_artifact_capability as validate_artifact_capability
 from hellen_axis.beta.public import validate_axis as validate_axis
 from hellen_axis.beta.public import validate_entity as validate_entity
+from hellen_axis.beta.public import validate_mutation as validate_mutation
 from hellen_axis.beta.public import validate_query as validate_query
 
 __all__ = [
@@ -37,5 +38,6 @@ __all__ = [
     "validate_artifact_capability",
     "validate_axis",
     "validate_entity",
+    "validate_mutation",
     "validate_query",
 ]

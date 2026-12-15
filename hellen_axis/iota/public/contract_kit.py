@@ -26,6 +26,7 @@ from hellen_axis.psi.contracts.alpha import (
     AxisKind,
     CategoricalValue,
     DateValue,
+    DeleteMode,
     Derivation,
     Entity,
     EntityId,
@@ -33,7 +34,9 @@ from hellen_axis.psi.contracts.alpha import (
     FacetValue,
     Filter,
     Kind,
+    KindPolicy,
     MeasurableValue,
+    MutationMode,
     Operator,
     Provenance,
     Query,
@@ -65,6 +68,27 @@ CONTRACT_SCHEMA = StorageSchema(
         AxisDefinition(name="author", kind=AxisKind.REFERENCE, target=Kind("edit")),
         AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True),
         AxisDefinition(name="created", kind=AxisKind.DATE, sortable=True, display_name="Created"),
+    ),
+)
+
+POLICY_CONTRACT_SCHEMA = StorageSchema(
+    axes=(AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL),),
+    kind_policies=(
+        KindPolicy(
+            kind=Kind("append_only"),
+            mutation=MutationMode.APPEND_ONLY,
+            delete=DeleteMode.FORBID,
+        ),
+        KindPolicy(
+            kind=Kind("immutable"),
+            mutation=MutationMode.IMMUTABLE,
+            delete=DeleteMode.TOMBSTONE,
+        ),
+        KindPolicy(
+            kind=Kind("locked"),
+            mutation=MutationMode.IMMUTABLE,
+            delete=DeleteMode.FORBID,
+        ),
     ),
 )
 
@@ -561,6 +585,60 @@ REFERENCE_CONTRACT_SCHEMA = StorageSchema(
 def _note(entity_id: str, **facets: object) -> Entity:
     """Объект вида «note» без скаляров: набору важны только ссылки."""
     return _entity(entity_id, kind="note", **facets)
+
+
+async def run_policy_contract(factory: _BACKEND) -> None:
+    """Проверить KindPolicy: mutation/delete и атомарность bulk."""
+    engine = factory(POLICY_CONTRACT_SCHEMA)
+    edited = _entity("edit-1", kind="edit")
+    assert await engine.upsert(edited) == []
+    changed_edit = _entity("edit-1", kind="edit", theme=(CategoricalValue(value="x"),))
+    assert await engine.upsert(changed_edit) == [], "mutable kind must allow update"
+    tombstone = _replace_deleted(changed_edit, datetime.now(UTC))
+    assert await engine.upsert(tombstone) == [], "mutable+tombstone must allow delete"
+
+    append_only = _entity("append-1", kind="append_only")
+    assert await engine.upsert(append_only) == [], "append_only must allow create"
+    append_update = _entity("append-1", kind="append_only", theme=(CategoricalValue(value="x"),))
+    errors = await engine.upsert(append_update)
+    assert {error.code for error in errors} == {ErrorCode.APPEND_ONLY_OBJECT}, (
+        "append_only must reject updates"
+    )
+    errors = await engine.upsert(_replace_deleted(append_only, datetime.now(UTC)))
+    assert {error.code for error in errors} == {ErrorCode.DELETE_FORBIDDEN}, (
+        "append_only+forbid must reject tombstone"
+    )
+
+    immutable = _entity("imm-1", kind="immutable")
+    assert await engine.upsert(immutable) == [], "immutable must allow create"
+    immutable_update = _entity("imm-1", kind="immutable", theme=(CategoricalValue(value="x"),))
+    errors = await engine.upsert(immutable_update)
+    assert {error.code for error in errors} == {ErrorCode.IMMUTABLE_OBJECT}, (
+        "immutable must reject update"
+    )
+    assert await engine.upsert(_replace_deleted(immutable, datetime.now(UTC))) == [], (
+        "immutable+tombstone must allow tombstone"
+    )
+
+    locked = _entity("locked-1", kind="locked")
+    assert await engine.upsert(locked) == [], "locked must allow create"
+    errors = await engine.upsert(_replace_deleted(locked, datetime.now(UTC)))
+    assert {error.code for error in errors} == {ErrorCode.DELETE_FORBIDDEN}, (
+        "locked+forbid must reject tombstone"
+    )
+
+    bulk_errors = await engine.bulk_upsert(
+        [
+            _entity("append-1", kind="append_only", theme=(CategoricalValue(value="x"),)),
+            _entity("new-in-batch", kind="edit"),
+        ]
+    )
+    assert {error.code for error in bulk_errors} == {ErrorCode.APPEND_ONLY_OBJECT}, (
+        "bulk policy errors must be reported"
+    )
+    assert await engine.get(EntityId("new-in-batch")) is None, (
+        "bulk policy violation must be atomic"
+    )
 
 
 async def run_reference_index_contract(

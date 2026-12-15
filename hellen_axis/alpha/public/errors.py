@@ -34,6 +34,9 @@ class ErrorCode(StrEnum):
     UNSUPPORTED_CAPABILITY = "unsupported_capability"
     UNKNOWN_SCHEMA_VERSION = "unknown_schema_version"
     SCHEMA_MIGRATION = "schema_migration"
+    IMMUTABLE_OBJECT = "immutable_object"
+    APPEND_ONLY_OBJECT = "append_only_object"
+    DELETE_FORBIDDEN = "delete_forbidden"
 
 
 @dataclass(frozen=True, slots=True)

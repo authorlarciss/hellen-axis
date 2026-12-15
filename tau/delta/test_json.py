@@ -9,13 +9,18 @@ from hellen_axis.delta._internal.json_storage import JsonStorage
 from hellen_axis.psi.contracts.alpha import (
     AxisDefinition,
     AxisKind,
+    DeleteMode,
     EntityId,
+    Kind,
+    KindPolicy,
+    MutationMode,
     StorageSchema,
     make_artifact,
 )
 from hellen_axis.psi.contracts.iota import (
     CONTRACT_ENTITIES,
     CONTRACT_SCHEMA,
+    run_policy_contract,
     run_reference_index_contract,
     run_similarity_index_contract,
     run_storage_contract,
@@ -40,6 +45,10 @@ async def test_reference_contract(tmp_path: Path) -> None:
 
 async def test_similarity_contract(tmp_path: Path) -> None:
     await run_similarity_index_contract(lambda schema: JsonStorage(root(tmp_path), schema))
+
+
+async def test_policy_contract(tmp_path: Path) -> None:
+    await run_policy_contract(lambda schema: JsonStorage(root(tmp_path), schema))
 
 
 async def test_state_survives_reopen(tmp_path: Path) -> None:
@@ -131,3 +140,20 @@ async def test_old_snapshot_without_new_axis_fields_loads(tmp_path: Path) -> Non
     assert axis.display is True
     assert axis.required is False
     assert axis.unit is None
+    assert (await storage.get_schema()).kind_policies == ()
+
+
+async def test_policy_survives_reopen(tmp_path: Path) -> None:
+    path = root(tmp_path)
+    policy = KindPolicy(
+        kind=Kind("agent.turn"),
+        mutation=MutationMode.APPEND_ONLY,
+        delete=DeleteMode.FORBID,
+    )
+    storage = JsonStorage(path, StorageSchema(kind_policies=(policy,)))
+    if hasattr(storage, "close"):
+        storage.close()
+    again = JsonStorage(path)
+    assert (await again.get_schema()).kind_policies == (policy,)
+    if hasattr(again, "close"):
+        again.close()

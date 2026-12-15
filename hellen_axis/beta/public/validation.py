@@ -13,11 +13,13 @@ from hellen_axis.psi.contracts.alpha import (
     AxisDefinition,
     AxisKind,
     CategoricalValue,
+    DeleteMode,
     DomainError,
     Entity,
     EntityId,
     ErrorCode,
     Filter,
+    MutationMode,
     Operator,
     Query,
     ReferenceValue,
@@ -66,6 +68,60 @@ def validate_axis(schema: StorageSchema, axis: AxisDefinition) -> list[DomainErr
                 code=ErrorCode.DUPLICATE_AXIS,
                 detail="axis already exists",
                 axis=axis.name,
+            )
+        ]
+    return []
+
+
+def validate_mutation(
+    schema: StorageSchema,
+    existing: Entity | None,
+    incoming: Entity,
+) -> list[DomainError]:
+    """Проверить KindPolicy перед записью (контракт 11).
+
+    Mutation отвечает за изменение существующего объекта; delete — за
+    переход в tombstone. Tombstone разрешён только при TOMBSTONE policy,
+    даже если mutation=APPEND_ONLY/IMMUTABLE.
+    """
+    policy = schema.policy(incoming.kind)
+    if existing is None:
+        if incoming.deleted_at is not None and policy.delete is DeleteMode.FORBID:
+            return [
+                DomainError(
+                    code=ErrorCode.DELETE_FORBIDDEN,
+                    detail=f"kind {str(incoming.kind)!r} does not allow deletion",
+                    entity_id=incoming.id,
+                )
+            ]
+        return []
+
+    delete_requested = incoming.deleted_at is not None and existing.deleted_at is None
+    if delete_requested:
+        if policy.delete is DeleteMode.FORBID:
+            return [
+                DomainError(
+                    code=ErrorCode.DELETE_FORBIDDEN,
+                    detail=f"kind {str(incoming.kind)!r} does not allow deletion",
+                    entity_id=incoming.id,
+                )
+            ]
+        return []
+
+    if policy.mutation is MutationMode.IMMUTABLE:
+        return [
+            DomainError(
+                code=ErrorCode.IMMUTABLE_OBJECT,
+                detail=f"kind {str(incoming.kind)!r} is immutable",
+                entity_id=incoming.id,
+            )
+        ]
+    if policy.mutation is MutationMode.APPEND_ONLY:
+        return [
+            DomainError(
+                code=ErrorCode.APPEND_ONLY_OBJECT,
+                detail=f"kind {str(incoming.kind)!r} is append-only",
+                entity_id=incoming.id,
             )
         ]
     return []
@@ -314,5 +370,6 @@ __all__ = [
     "validate_artifact_capability",
     "validate_axis",
     "validate_entity",
+    "validate_mutation",
     "validate_query",
 ]
