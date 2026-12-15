@@ -18,6 +18,7 @@ from hellen_axis.iota.public import encode_embedding as encode_embedding
 from hellen_axis.iota.public import entity_from_data as entity_from_data
 from hellen_axis.iota.public import entity_id_for as entity_id_for
 from hellen_axis.iota.public import entity_to_data as entity_to_data
+from hellen_axis.iota.public import facet_from_data as facet_from_data
 from hellen_axis.iota.public import facet_to_data as facet_to_data
 from hellen_axis.iota.public import make_embedding_artifact as make_embedding_artifact
 from hellen_axis.iota.public import model_key as model_key
@@ -51,6 +52,7 @@ __all__ = [
     "entity_from_data",
     "entity_id_for",
     "entity_to_data",
+    "facet_from_data",
     "facet_to_data",
     "make_embedding_artifact",
     "model_key",

@@ -25,6 +25,7 @@ from hellen_axis.psi.contracts.alpha import (
     AxisDefinition,
     AxisKind,
     CategoricalValue,
+    DateValue,
     Derivation,
     Entity,
     EntityId,
@@ -63,6 +64,7 @@ CONTRACT_SCHEMA = StorageSchema(
         AxisDefinition(name="year", kind=AxisKind.MEASURABLE),
         AxisDefinition(name="author", kind=AxisKind.REFERENCE, target=Kind("edit")),
         AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True),
+        AxisDefinition(name="created", kind=AxisKind.DATE, sortable=True, display_name="Created"),
     ),
 )
 
@@ -106,6 +108,7 @@ CONTRACT_ENTITIES: tuple[Entity, ...] = (
             "theme": (CategoricalValue(value="cyberpunk"), CategoricalValue(value="noir")),
             "year": (MeasurableValue(value=2024.0),),
             "author": (ReferenceValue(target=EntityId("b-2")),),
+            "created": (DateValue(value=1735689600000),),
         },
     ),
     Entity(
@@ -116,6 +119,7 @@ CONTRACT_ENTITIES: tuple[Entity, ...] = (
             "title": (TextValue(value="Beta"),),
             "theme": (CategoricalValue(value="fantasy"),),
             "year": (MeasurableValue(value=2019.0),),
+            "created": (DateValue(value=1735689600001),),
         },
     ),
     Entity(
@@ -256,6 +260,25 @@ async def _check_facets(engine: IStorageEngine) -> None:
         Query(all=(Filter(axis="title", op=Operator.CONTAINS, values=("Beta",)),))
     )
     assert _ids(text) == ["b-2"], "text contains must match exactly for a single word"
+
+    date_range = await engine.query(
+        Query(
+            all=(
+                Filter(
+                    axis="created",
+                    op=Operator.BETWEEN,
+                    values=(1735689600000, 1735689600001),
+                ),
+            )
+        )
+    )
+    assert _ids(date_range) == ["a-1", "b-2"], "date between must be inclusive"
+    date_gt = await engine.query(
+        Query(all=(Filter(axis="created", op=Operator.GT, values=(1735689600000,)),))
+    )
+    assert _ids(date_gt) == ["b-2"], "date gt must compare UTC milliseconds"
+    date_missing = await engine.query(Query(all=(Filter(axis="created", op=Operator.NOT_EXISTS),)))
+    assert _ids(date_missing) == ["c-3"], "date axis must remain sparse"
 
 
 async def _check_sparsity(engine: IStorageEngine) -> None:

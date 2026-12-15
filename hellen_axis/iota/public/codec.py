@@ -19,6 +19,7 @@ from hellen_axis.psi.contracts.alpha import (
     AxisDefinition,
     AxisKind,
     CategoricalValue,
+    DateValue,
     Derivation,
     Entity,
     EntityId,
@@ -71,6 +72,13 @@ def _flag(data: dict[str, Any], key: str) -> bool:
     return value
 
 
+def _flag_default(data: dict[str, Any], key: str, default: bool) -> bool:
+    value = data.get(key, default)
+    if not isinstance(value, bool):
+        raise ValueError(f"{key}: expected bool")
+    return value
+
+
 def _list(data: dict[str, Any], key: str) -> list[Any]:
     value = data.get(key)
     if not isinstance(value, list):
@@ -99,6 +107,10 @@ def axis_to_data(axis: AxisDefinition) -> Json:
         "sortable": axis.sortable,
         "searchable": axis.searchable,
         "description": axis.description,
+        "display_name": axis.display_name,
+        "display": axis.display,
+        "required": axis.required,
+        "unit": axis.unit,
     }
 
 
@@ -114,6 +126,10 @@ def axis_from_data(data: Json) -> AxisDefinition:
         sortable=_flag(data, "sortable"),
         searchable=_flag(data, "searchable"),
         description=_opt_str(data, "description"),
+        display_name=_opt_str(data, "display_name"),
+        display=_flag_default(data, "display", True),
+        required=_flag_default(data, "required", False),
+        unit=_opt_str(data, "unit"),
     )
 
 
@@ -197,6 +213,8 @@ def facet_to_data(value: FacetValue) -> Json:
         return {"kind": "measurable", "value": value.value, "unit": value.unit}
     if isinstance(value, ReferenceValue):
         return {"kind": "reference", "target": str(value.target)}
+    if isinstance(value, DateValue):
+        return {"kind": "date", "value": value.value}
     if isinstance(value, TextValue):
         return {"kind": "text", "value": value.value}
     raise TypeError(f"unsupported facet value {value!r}")
@@ -213,6 +231,11 @@ def facet_from_data(data: Json) -> FacetValue:
         return MeasurableValue(value=float(value), unit=_opt_str(data, "unit"))
     if kind == "reference":
         return ReferenceValue(target=EntityId(_str(data, "target")))
+    if kind == "date":
+        value = data["value"]
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("date.value: expected integer UTC milliseconds")
+        return DateValue(value=value)
     if kind == "text":
         return TextValue(value=_str(data, "value"))
     raise ValueError(f"unknown facet kind {kind!r}")

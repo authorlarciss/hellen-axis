@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sqlite3
 from pathlib import Path
 
 from hellen_axis.delta._internal.sqlite_storage import SqliteStorage
@@ -84,4 +86,42 @@ async def test_schema_version_survives_reopen(tmp_path: Path) -> None:
     schema = await again.get_schema()
     assert schema.version == 2
     assert schema.axis("language") is not None
+    again.close()
+
+
+async def test_old_snapshot_without_new_axis_fields_loads(tmp_path: Path) -> None:
+    path = db(tmp_path)
+    storage = SqliteStorage(path)
+    storage.close()
+    old_schema = {
+        "version": 1,
+        "axes": [
+            {
+                "name": "title",
+                "kind": "text",
+                "multi": False,
+                "target": None,
+                "strict": False,
+                "values": [],
+                "sortable": True,
+                "searchable": True,
+                "description": None,
+            }
+        ],
+    }
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "UPDATE meta SET value = ? WHERE key = 'schema'",
+        (json.dumps(old_schema),),
+    )
+    conn.commit()
+    conn.close()
+
+    again = SqliteStorage(path)
+    axis = (await again.get_schema()).axis("title")
+    assert axis is not None
+    assert axis.display_name is None
+    assert axis.display is True
+    assert axis.required is False
+    assert axis.unit is None
     again.close()

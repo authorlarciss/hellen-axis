@@ -68,7 +68,7 @@ class Filter:
 
     axis: str
     op: Operator
-    values: tuple[str | float, ...] = ()
+    values: tuple[str | int | float, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.axis:

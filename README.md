@@ -16,7 +16,7 @@
 | `IProvider` | живой read-only источник, в отличие от копирующего `IEntitySource` |
 | `run_*_contract` | контрактные наборы для бэкендов, ссылок, близости и провайдеров |
 
-Контракт поверхности — **9** (`CONTRACT_VERSION`). Текст — не скаляр, а `AxisKind.TEXT` (ADR-0003). `kind` — открытая строка
+Контракт поверхности — **10** (`CONTRACT_VERSION`). Текст — не скаляр, а `AxisKind.TEXT` (ADR-0003). `AxisKind.DATE` — UTC milliseconds int64. `kind` — открытая строка
 из алфавита и одновременно категориальная ось: запрос `kind contains note`
 не перебирает объекты вручную.
 

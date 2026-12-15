@@ -16,6 +16,7 @@ from hellen_alphabet.psi.contracts.alpha import (
 from hellen_axis.alpha.public.artifacts import ArtifactRef
 from hellen_axis.alpha.public.facets import (
     CategoricalValue,
+    DateValue,
     FacetValue,
     MeasurableValue,
     ReferenceValue,
@@ -69,7 +70,7 @@ class Entity:
             for facet_value in values:
                 if not isinstance(
                     facet_value,
-                    CategoricalValue | MeasurableValue | ReferenceValue | TextValue,
+                    CategoricalValue | DateValue | MeasurableValue | ReferenceValue | TextValue,
                 ):
                     raise TypeError(f"facet {name!r}: unsupported value {facet_value!r}")
             facets[name] = tuple(values)

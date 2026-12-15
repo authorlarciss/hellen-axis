@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from hellen_axis.delta._internal.json_storage import JsonStorage
@@ -92,3 +93,41 @@ async def test_artifact_files_are_written(tmp_path: Path) -> None:
     artifact = make_artifact(b"file-bytes", "application/octet-stream")
     assert await storage.put_artifact(artifact) == []
     assert (path / "artifacts" / artifact.content_hash).read_bytes() == artifact.data
+
+
+async def test_old_snapshot_without_new_axis_fields_loads(tmp_path: Path) -> None:
+    path = root(tmp_path)
+    path.mkdir(parents=True)
+    (path / "store.json").write_text(
+        json.dumps(
+            {
+                "schema": {
+                    "version": 1,
+                    "axes": [
+                        {
+                            "name": "title",
+                            "kind": "text",
+                            "multi": False,
+                            "target": None,
+                            "strict": False,
+                            "values": [],
+                            "sortable": True,
+                            "searchable": True,
+                            "description": None,
+                        }
+                    ],
+                },
+                "entities": [],
+                "artifacts": [],
+                "adopted": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    storage = JsonStorage(path)
+    axis = (await storage.get_schema()).axis("title")
+    assert axis is not None
+    assert axis.display_name is None
+    assert axis.display is True
+    assert axis.required is False
+    assert axis.unit is None

@@ -19,6 +19,7 @@ from hellen_axis.alpha.public import AxisKind as AxisKind
 from hellen_axis.alpha.public import Capability as Capability
 from hellen_axis.alpha.public import CategoricalValue as CategoricalValue
 from hellen_axis.alpha.public import ClientProfile as ClientProfile
+from hellen_axis.alpha.public import DateValue as DateValue
 from hellen_axis.alpha.public import Derivation as Derivation
 from hellen_axis.alpha.public import DomainError as DomainError
 from hellen_axis.alpha.public import Entity as Entity
@@ -66,6 +67,7 @@ __all__ = [
     "AxisKind",
     "Capability",
     "CategoricalValue",
+    "DateValue",
     "ClientProfile",
     "Derivation",
     "DomainError",

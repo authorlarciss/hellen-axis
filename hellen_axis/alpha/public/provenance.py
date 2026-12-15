@@ -18,6 +18,8 @@ class FacetOwner(StrEnum):
 
     SOURCE = "source"
     USER = "user"
+    AGENT = "agent"
+    TOOL = "tool"
     ANALYSIS = "analysis"
 
 

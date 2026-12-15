@@ -18,9 +18,21 @@ def test_valid_axes() -> None:
     categorical = AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True)
     reference = AxisDefinition(name="author", kind=AxisKind.REFERENCE, target=Kind("person"))
     text = AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True)
+    date = AxisDefinition(
+        name="agent.created_at",
+        kind=AxisKind.DATE,
+        sortable=True,
+        display_name="Created",
+        display=True,
+        required=True,
+    )
+    measurable = AxisDefinition(name="video.duration", kind=AxisKind.MEASURABLE, unit="ms")
     assert categorical.multi
     assert reference.target == Kind("person")
     assert text.sortable and text.searchable
+    assert date.kind is AxisKind.DATE
+    assert date.display_name == "Created" and date.required and date.display
+    assert measurable.unit == "ms"
 
 
 @pytest.mark.parametrize(
@@ -33,8 +45,15 @@ def test_valid_axes() -> None:
         {"name": "x", "kind": AxisKind.CATEGORICAL, "values": ("a", "a")},
         {"name": "x", "kind": AxisKind.CATEGORICAL, "sortable": True},
         {"name": "x", "kind": AxisKind.TEXT, "searchable": True, "values": ("a",)},
+        {"name": "x", "kind": AxisKind.TEXT, "unit": "ms"},
+        {"name": "x", "kind": AxisKind.DATE, "searchable": True},
+        {"name": "x", "kind": AxisKind.CATEGORICAL, "display_name": " "},
+        {"name": "x", "kind": AxisKind.CATEGORICAL, "display": "yes"},
+        {"name": "x", "kind": AxisKind.CATEGORICAL, "required": 1},
+        {"name": "x", "kind": AxisKind.CATEGORICAL, "multi": "yes"},
         {"name": "X", "kind": AxisKind.CATEGORICAL},
         {"name": "1x", "kind": AxisKind.CATEGORICAL},
+        {"name": "agent..title", "kind": AxisKind.CATEGORICAL},
     ],
 )
 def test_invalid_axes(kwargs: dict[str, object]) -> None:

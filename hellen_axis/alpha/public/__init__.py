@@ -28,6 +28,7 @@ from hellen_axis.alpha.public.entities import Entity as Entity
 from hellen_axis.alpha.public.errors import DomainError as DomainError
 from hellen_axis.alpha.public.errors import ErrorCode as ErrorCode
 from hellen_axis.alpha.public.facets import CategoricalValue as CategoricalValue
+from hellen_axis.alpha.public.facets import DateValue as DateValue
 from hellen_axis.alpha.public.facets import FacetValue as FacetValue
 from hellen_axis.alpha.public.facets import MeasurableValue as MeasurableValue
 from hellen_axis.alpha.public.facets import ReferenceValue as ReferenceValue
@@ -75,6 +76,7 @@ __all__ = [
     "AxisKind",
     "Capability",
     "CategoricalValue",
+    "DateValue",
     "ClientProfile",
     "Derivation",
     "DomainError",

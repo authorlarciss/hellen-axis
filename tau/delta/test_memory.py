@@ -131,6 +131,7 @@ def test_memory_declares_full_capabilities() -> None:
     expected = {
         StorageCapability.QUERY_CATEGORICAL,
         StorageCapability.QUERY_MEASURABLE,
+        StorageCapability.QUERY_DATE,
         StorageCapability.QUERY_REFERENCE,
         StorageCapability.REFERENCE_CHECK,
         StorageCapability.WRITE_BULK,

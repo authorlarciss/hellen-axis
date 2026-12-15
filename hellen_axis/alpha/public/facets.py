@@ -47,6 +47,23 @@ class MeasurableValue:
 
 
 @dataclass(frozen=True, slots=True)
+class DateValue:
+    """UTC instant as int64 milliseconds since Unix epoch."""
+
+    value: int
+
+    def __post_init__(self) -> None:
+        if isinstance(self.value, bool) or not isinstance(self.value, int):
+            raise TypeError("date value must be an integer UTC milliseconds")
+        if not -(2**63) <= self.value < 2**63:
+            raise ValueError("date value must fit int64")
+
+    @property
+    def kind(self) -> Literal["date"]:
+        return "date"
+
+
+@dataclass(frozen=True, slots=True)
 class TextValue:
     """Значение текстовой оси: строка; сортировка/поиск — флаги оси."""
 
@@ -77,10 +94,11 @@ class ReferenceValue:
 
 
 #: Любое значение фасета. Тег `kind` — единственный способ различения.
-type FacetValue = CategoricalValue | MeasurableValue | ReferenceValue | TextValue
+type FacetValue = CategoricalValue | DateValue | MeasurableValue | ReferenceValue | TextValue
 
 __all__ = [
     "CategoricalValue",
+    "DateValue",
     "FacetValue",
     "MeasurableValue",
     "ReferenceValue",

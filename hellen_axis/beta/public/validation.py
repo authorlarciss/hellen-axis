@@ -50,11 +50,12 @@ KIND_CAPABILITY: dict[AxisKind, StorageCapability] = {
     AxisKind.CATEGORICAL: StorageCapability.QUERY_CATEGORICAL,
     AxisKind.MEASURABLE: StorageCapability.QUERY_MEASURABLE,
     AxisKind.REFERENCE: StorageCapability.QUERY_REFERENCE,
+    AxisKind.DATE: StorageCapability.QUERY_DATE,
     AxisKind.TEXT: StorageCapability.QUERY_CATEGORICAL,
 }
 
 #: Оси с числовым порядком: диапазоны и сравнения.
-ORDERED_KINDS = frozenset({AxisKind.MEASURABLE})
+ORDERED_KINDS = frozenset({AxisKind.MEASURABLE, AxisKind.DATE})
 
 
 def validate_axis(schema: StorageSchema, axis: AxisDefinition) -> list[DomainError]:
@@ -248,11 +249,29 @@ def _check_condition(
                 axis=axis.name,
             )
         )
-    elif condition.op in SET_OPERATORS and axis.kind is AxisKind.MEASURABLE:
+    elif condition.op in SET_OPERATORS and axis.kind in {
+        AxisKind.MEASURABLE,
+        AxisKind.DATE,
+    }:
         errors.append(
             DomainError(
                 code=ErrorCode.TYPE_MISMATCH,
-                detail=f"operator {condition.op.value!r} cannot be used on a measurable axis",
+                detail=(
+                    f"operator {condition.op.value!r} cannot be used on a {axis.kind.value} axis"
+                ),
+                axis=axis.name,
+            )
+        )
+
+    if (
+        axis.kind is AxisKind.DATE
+        and condition.op in NUMERIC_OPERATORS
+        and any(isinstance(value, bool) or not isinstance(value, int) for value in condition.values)
+    ):
+        errors.append(
+            DomainError(
+                code=ErrorCode.TYPE_MISMATCH,
+                detail="date query values must be integer UTC milliseconds",
                 axis=axis.name,
             )
         )

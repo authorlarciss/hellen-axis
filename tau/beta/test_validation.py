@@ -14,6 +14,7 @@ from hellen_axis.psi.contracts.alpha import (
     AxisKind,
     Capability,
     CategoricalValue,
+    DateValue,
     DomainError,
     Entity,
     EntityId,
@@ -47,6 +48,7 @@ SCHEMA = StorageSchema(
         AxisDefinition(name="year", kind=AxisKind.MEASURABLE),
         AxisDefinition(name="author", kind=AxisKind.REFERENCE, target=Kind("edit")),
         AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True),
+        AxisDefinition(name="created", kind=AxisKind.DATE, sortable=True),
     ),
 )
 
@@ -55,6 +57,7 @@ CAPS = frozenset(
         StorageCapability.QUERY_CATEGORICAL,
         StorageCapability.QUERY_MEASURABLE,
         StorageCapability.QUERY_REFERENCE,
+        StorageCapability.QUERY_DATE,
         StorageCapability.REFERENCE_CHECK,
         StorageCapability.ARTIFACTS,
     }
@@ -83,6 +86,7 @@ def test_valid_entity() -> None:
             entity(
                 theme=(CategoricalValue(value="noir"),),
                 title=(TextValue(value="Alpha"),),
+                created=(DateValue(value=1735689600000),),
             ),
             capabilities=CAPS,
         )
@@ -197,6 +201,7 @@ def test_query_valid() -> None:
             Filter(axis="theme", op=Operator.CONTAINS, values=("noir",)),
             Filter(axis="year", op=Operator.GTE, values=(2020,)),
             Filter(axis="title", op=Operator.CONTAINS, values=("Beta",)),
+            Filter(axis="created", op=Operator.BETWEEN, values=(1, 1735689600000)),
             Filter(axis="kind", op=Operator.CONTAINS, values=("edit",)),
         )
     )
@@ -210,6 +215,8 @@ def test_query_rejections() -> None:
         (Filter(axis="year", op=Operator.CONTAINS, values=("x",)), ErrorCode.TYPE_MISMATCH),
         (Filter(axis="title", op=Operator.GT, values=(1,)), ErrorCode.TYPE_MISMATCH),
         (Filter(axis="genre", op=Operator.CONTAINS, values=("punk",)), ErrorCode.UNKNOWN_CATEGORY),
+        (Filter(axis="created", op=Operator.CONTAINS, values=(1,)), ErrorCode.TYPE_MISMATCH),
+        (Filter(axis="created", op=Operator.GT, values=(1.5,)), ErrorCode.TYPE_MISMATCH),
     )
     for condition, expected in cases:
         errors = validate_query(SCHEMA, Query(all=(condition,)), CAPS)
@@ -221,6 +228,7 @@ def test_query_requires_capabilities() -> None:
         Filter(axis="theme", op=Operator.CONTAINS, values=("noir",)),
         Filter(axis="title", op=Operator.CONTAINS, values=("x",)),
         Filter(axis="author", op=Operator.CONTAINS, values=("e",)),
+        Filter(axis="created", op=Operator.GTE, values=(1,)),
     ):
         errors = validate_query(SCHEMA, Query(all=(condition,)), frozenset())
         assert codes(errors) == {ErrorCode.UNSUPPORTED_QUERY}, condition

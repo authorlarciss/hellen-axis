@@ -21,6 +21,7 @@ from hellen_axis.psi.contracts.alpha import (
     ArtifactWrite,
     AxisDefinition,
     CategoricalValue,
+    DateValue,
     DomainError,
     Entity,
     EntityId,
@@ -59,6 +60,7 @@ MEMORY_CAPABILITIES: frozenset[StorageCapability] = frozenset(
     {
         StorageCapability.QUERY_CATEGORICAL,
         StorageCapability.QUERY_MEASURABLE,
+        StorageCapability.QUERY_DATE,
         StorageCapability.QUERY_REFERENCE,
         StorageCapability.REFERENCE_CHECK,
         StorageCapability.WRITE_BULK,
@@ -481,15 +483,17 @@ def _matches(entity: Entity, condition: Filter) -> bool:
             _equal(value, candidate) for value in values for candidate in condition.values
         )
 
-    numbers = [value.value for value in values if isinstance(value, MeasurableValue)]
+    numbers = [value.value for value in values if isinstance(value, MeasurableValue | DateValue)]
     if not numbers:
         return False
     return any(_compare(number, condition) for number in numbers)
 
 
-def _equal(value: object, candidate: str | float) -> bool:
+def _equal(value: object, candidate: str | int | float) -> bool:
     if isinstance(value, MeasurableValue):
         return value.value == float(candidate)
+    if isinstance(value, DateValue):
+        return value.value == candidate
     if isinstance(value, ReferenceValue):
         return str(value.target) == candidate
     if isinstance(value, CategoricalValue | TextValue):
@@ -497,16 +501,24 @@ def _equal(value: object, candidate: str | float) -> bool:
     return False  # pragma: no cover - защита от нового типа фасета
 
 
-def _contains(value: object, candidate: str | float) -> bool:
+def _contains(value: object, candidate: str | int | float) -> bool:
     """`contains` для текста — вхождение, для остальных — равенство."""
     if isinstance(value, TextValue):
         return str(candidate) in value.value
     return _equal(value, candidate)
 
 
-def _compare(number: float, condition: Filter) -> bool:
-    """Числовое сравнение; `between` — inclusive с двух сторон."""
-    first = float(condition.values[0])
+def _as_number(value: str | int | float) -> int | float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return value
+
+
+def _compare(number: int | float, condition: Filter) -> bool:
+    """Числовое/date сравнение; `between` — inclusive с двух сторон."""
+    first = _as_number(condition.values[0])
+    if first is None:
+        return False
     if condition.op is Operator.EQ:
         return number == first
     if condition.op is Operator.GT:
@@ -518,7 +530,9 @@ def _compare(number: float, condition: Filter) -> bool:
     if condition.op is Operator.LTE:
         return number <= first
     if condition.op is Operator.BETWEEN:
-        second = float(condition.values[1])
+        second = _as_number(condition.values[1])
+        if second is None:
+            return False
         low, high = sorted((first, second))
         return low <= number <= high
     return False  # pragma: no cover - защита от неверного оператора

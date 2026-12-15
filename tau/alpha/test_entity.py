@@ -10,6 +10,7 @@ from hellen_axis.psi.contracts.alpha import (
     Actor,
     Capability,
     CategoricalValue,
+    DateValue,
     Derivation,
     Entity,
     EntityId,
@@ -65,11 +66,13 @@ def test_facets_and_owners() -> None:
         facets={
             "theme": (CategoricalValue(value="noir"),),
             "author": (ReferenceValue(target=EntityId("p-1")),),
+            "created": (DateValue(value=1735689600000),),
         },
         owners={"theme": FacetOwner.SOURCE},
         derived_by={"theme": Derivation(plugin="analyzer", version="1", at=NOW)},
     )
     assert entity.facets["theme"][0] == CategoricalValue(value="noir")
+    assert entity.facets["created"][0] == DateValue(value=1735689600000)
     assert entity.owners["theme"] is FacetOwner.SOURCE
     assert entity.derived_by["theme"].plugin == "analyzer"
 

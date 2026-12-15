@@ -13,6 +13,7 @@ from hellen_axis.psi.contracts.alpha import (
     AxisKind,
     Capability,
     CategoricalValue,
+    DateValue,
     Derivation,
     Entity,
     EntityId,
@@ -48,6 +49,7 @@ def rich_entity() -> Entity:
             "title": (TextValue(value="Alpha"),),
             "theme": (CategoricalValue(value="noir"),),
             "year": (MeasurableValue(value=2024, unit="year"),),
+            "created": (DateValue(value=1735689600000),),
             "author": (ReferenceValue(target=EntityId("p-1")),),
         },
         owners={"theme": FacetOwner.SOURCE},
@@ -71,10 +73,46 @@ def test_schema_roundtrip() -> None:
         version=2,
         axes=(
             AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True),
-            AxisDefinition(name="title", kind=AxisKind.TEXT, sortable=True, searchable=True),
+            AxisDefinition(
+                name="title",
+                kind=AxisKind.TEXT,
+                sortable=True,
+                searchable=True,
+                display_name="Заголовок",
+                required=True,
+            ),
+            AxisDefinition(name="created", kind=AxisKind.DATE, sortable=True),
+            AxisDefinition(name="duration", kind=AxisKind.MEASURABLE, unit="ms"),
         ),
     )
     assert schema_from_data(schema_to_data(schema)) == schema
+
+
+def test_legacy_axis_data_defaults_new_fields() -> None:
+    schema = schema_from_data(
+        {
+            "version": 1,
+            "axes": [
+                {
+                    "name": "title",
+                    "kind": "text",
+                    "multi": False,
+                    "target": None,
+                    "strict": False,
+                    "values": [],
+                    "sortable": True,
+                    "searchable": True,
+                    "description": None,
+                }
+            ],
+        }
+    )
+    axis = schema.axis("title")
+    assert axis is not None
+    assert axis.display_name is None
+    assert axis.display is True
+    assert axis.required is False
+    assert axis.unit is None
 
 
 def test_entity_roundtrip() -> None:
