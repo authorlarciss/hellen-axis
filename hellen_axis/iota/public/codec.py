@@ -258,7 +258,11 @@ def facet_to_data(value: FacetValue) -> Json:
     if isinstance(value, MeasurableValue):
         return {"kind": "measurable", "value": value.value, "unit": value.unit}
     if isinstance(value, ReferenceValue):
-        return {"kind": "reference", "target": str(value.target)}
+        return {
+            "kind": "reference",
+            "target": str(value.target),
+            "archive_id": value.archive_id,
+        }
     if isinstance(value, DateValue):
         return {"kind": "date", "value": value.value}
     if isinstance(value, TextValue):
@@ -276,7 +280,10 @@ def facet_from_data(data: Json) -> FacetValue:
             raise ValueError("measurable.value: expected number")
         return MeasurableValue(value=float(value), unit=_opt_str(data, "unit"))
     if kind == "reference":
-        return ReferenceValue(target=EntityId(_str(data, "target")))
+        return ReferenceValue(
+            target=EntityId(_str(data, "target")),
+            archive_id=_opt_str(data, "archive_id"),
+        )
     if kind == "date":
         value = data["value"]
         if isinstance(value, bool) or not isinstance(value, int):

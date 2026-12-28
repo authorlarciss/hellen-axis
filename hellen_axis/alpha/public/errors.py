@@ -20,6 +20,7 @@ class ErrorCode(StrEnum):
     CARDINALITY_VIOLATION = "cardinality_violation"
     DANGLING_REFERENCE = "dangling_reference"
     REFERENCE_KIND_MISMATCH = "reference_kind_mismatch"
+    REFERENCE_SCOPE_VIOLATION = "reference_scope_violation"
     UNKNOWN_CATEGORY = "unknown_category"
     UNSUPPORTED_QUERY = "unsupported_query"
     DUPLICATE_AXIS = "duplicate_axis"

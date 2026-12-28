@@ -38,6 +38,8 @@ from hellen_axis.psi.contracts.iota import (
     artifact_to_data,
     entity_from_data,
     entity_to_data,
+    facet_from_data,
+    facet_to_data,
     schema_from_data,
     schema_to_data,
 )
@@ -156,6 +158,20 @@ def test_reference_policy_schema_roundtrip() -> None:
 def test_entity_roundtrip() -> None:
     entity = rich_entity()
     assert entity_from_data(entity_to_data(entity)) == entity
+
+
+def test_reference_facet_archive_id_roundtrip_and_legacy() -> None:
+    value = ReferenceValue(target=EntityId("t-1"), archive_id="archive-b")
+    payload = facet_to_data(value)
+    assert payload == {
+        "kind": "reference",
+        "target": "t-1",
+        "archive_id": "archive-b",
+    }
+    assert facet_from_data(payload) == value
+
+    legacy = facet_from_data({"kind": "reference", "target": "t-1"})
+    assert legacy == ReferenceValue(target=EntityId("t-1"))
 
 
 def test_artifact_roundtrip() -> None:

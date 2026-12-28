@@ -104,16 +104,15 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
     async def get_schema(self) -> StorageSchema:
         return self._schema
 
-    def _known_for_archive(
-        self, archive_id: str, extra: Mapping[EntityId, Entity] | None = None
-    ) -> dict[EntityId, Entity]:
-        known = {
-            entity_id: entity
-            for (archive, entity_id), entity in self._entities.items()
-            if archive == archive_id
-        }
+    def _known_by_archive(
+        self, extra: Mapping[EntityKey, Entity] | None = None
+    ) -> dict[str, dict[EntityId, Entity]]:
+        known: dict[str, dict[EntityId, Entity]] = {}
+        for (archive, entity_id), entity in self._entities.items():
+            known.setdefault(archive, {})[entity_id] = entity
         if extra is not None:
-            known.update(extra)
+            for (archive, entity_id), entity in extra.items():
+                known.setdefault(archive, {})[entity_id] = entity
         return known
 
     async def set_schema(self, schema: StorageSchema) -> list[DomainError]:
@@ -123,7 +122,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
                 validate_entity(
                     schema,
                     entity,
-                    known_entities=self._known_for_archive(entity.archive_id),
+                    known_entities_by_archive=self._known_by_archive(),
                     known_artifacts={*self._artifacts, *self._adopted},
                     capabilities=self.capabilities(),
                 )
@@ -150,11 +149,11 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         if policy_errors:
             return policy_errors
         stamped = replace(entity, rev=(stored.rev + 1) if stored else 1)
-        known = self._known_for_archive(key[0], {stamped.id: stamped})
+        known = self._known_by_archive({key: stamped})
         errors = validate_entity(
             self._schema,
             stamped,
-            known_entities=known,
+            known_entities_by_archive=known,
             known_artifacts={*self._artifacts, *self._adopted},
             capabilities=self.capabilities(),
         )
@@ -185,11 +184,9 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
                 )
             ]
 
-        known_by_archive: dict[str, dict[EntityId, Entity]] = {}
-        for (archive, entity_id), entity in self._entities.items():
-            known_by_archive.setdefault(archive, {})[entity_id] = entity
-        for entity, key in zip(entities, batch_keys, strict=True):
-            known_by_archive.setdefault(key[0], {})[entity.id] = entity
+        known_by_archive = self._known_by_archive(
+            {key: entity for entity, key in zip(entities, batch_keys, strict=True)}
+        )
 
         errors: list[DomainError] = []
         for entity, key in zip(entities, batch_keys, strict=True):
@@ -199,7 +196,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
                 validate_entity(
                     self._schema,
                     entity,
-                    known_entities=known_by_archive[key[0]],
+                    known_entities_by_archive=known_by_archive,
                     known_artifacts={*self._artifacts, *self._adopted},
                     capabilities=self.capabilities(),
                 )
@@ -276,7 +273,10 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         for axis, values in current.facets.items():
             for value in values:
                 if isinstance(value, ReferenceValue):
-                    target_key: EntityKey = (current.archive_id, value.target)
+                    target_archive = (
+                        value.archive_id if value.archive_id is not None else current.archive_id
+                    )
+                    target_key: EntityKey = (target_archive, value.target)
                     self._incoming.setdefault(target_key, {}).setdefault(axis, set()).add(
                         current_key
                     )
@@ -287,7 +287,10 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
             for value in values:
                 if not isinstance(value, ReferenceValue):
                     continue
-                target_key: EntityKey = (entity.archive_id, value.target)
+                target_archive = (
+                    value.archive_id if value.archive_id is not None else entity.archive_id
+                )
+                target_key: EntityKey = (target_archive, value.target)
                 by_axis = self._incoming.get(target_key)
                 if by_axis is None:
                     continue
@@ -316,7 +319,13 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         for axis in wanted:
             for source_key in sorted(by_axis[axis]):
                 if include_deleted or _visible(self._entities.get(source_key)):
-                    links.append(ReferenceLink(axis=axis, entity_id=source_key[1]))
+                    links.append(
+                        ReferenceLink(
+                            axis=axis,
+                            entity_id=source_key[1],
+                            archive_id=source_key[0],
+                        )
+                    )
         return tuple(links)
 
     # --------------------------------------------------------------- чтение

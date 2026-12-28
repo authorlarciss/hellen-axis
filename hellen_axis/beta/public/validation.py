@@ -23,6 +23,7 @@ from hellen_axis.psi.contracts.alpha import (
     MutationMode,
     Operator,
     Query,
+    RefArchiveScope,
     RefClass,
     ReferenceValue,
     StorageCapability,
@@ -134,6 +135,7 @@ def validate_entity(
     entity: Entity,
     *,
     known_entities: Mapping[EntityId, Entity] | None = None,
+    known_entities_by_archive: Mapping[str, Mapping[EntityId, Entity]] | None = None,
     known_artifacts: Collection[str] | None = None,
     capabilities: frozenset[StorageCapability] = frozenset(),
 ) -> list[DomainError]:
@@ -146,8 +148,8 @@ def validate_entity(
     """
     errors: list[DomainError] = []
     check_references = (
-        known_entities is not None and StorageCapability.REFERENCE_CHECK in capabilities
-    )
+        known_entities is not None or known_entities_by_archive is not None
+    ) and StorageCapability.REFERENCE_CHECK in capabilities
     check_artifacts = known_artifacts is not None and StorageCapability.ARTIFACTS in capabilities
 
     for axis_name, values in entity.facets.items():
@@ -202,16 +204,47 @@ def validate_entity(
             if (
                 isinstance(value, ReferenceValue)
                 and check_references
-                and known_entities is not None
+                and (known_entities is not None or known_entities_by_archive is not None)
             ):
-                target = known_entities.get(value.target)
+                source_archive = entity.archive_id
+                effective_archive = (
+                    value.archive_id if value.archive_id is not None else source_archive
+                )
+                if (
+                    value.archive_id is not None
+                    and value.archive_id != source_archive
+                    and axis.ref_archive_scope is not RefArchiveScope.ANY
+                ):
+                    errors.append(
+                        DomainError(
+                            code=ErrorCode.REFERENCE_SCOPE_VIOLATION,
+                            detail=(
+                                f"cross-archive reference {source_archive!r} -> "
+                                f"{effective_archive!r} requires ref_archive_scope=any"
+                            ),
+                            axis=axis_name,
+                            entity_id=entity.id,
+                        )
+                    )
+                    continue
+                if known_entities_by_archive is not None:
+                    target = known_entities_by_archive.get(effective_archive, {}).get(value.target)
+                else:
+                    target = (
+                        known_entities.get(value.target)
+                        if known_entities is not None and effective_archive == source_archive
+                        else None
+                    )
                 if target is None:
                     if axis.ref_class is RefClass.SOFT:
                         continue
                     errors.append(
                         DomainError(
                             code=ErrorCode.DANGLING_REFERENCE,
-                            detail=f"referenced entity does not exist: {value.target!r}",
+                            detail=(
+                                f"referenced entity does not exist: "
+                                f"{effective_archive}/{value.target}"
+                            ),
                             axis=axis_name,
                             entity_id=entity.id,
                         )

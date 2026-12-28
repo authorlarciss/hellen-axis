@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Literal
 
-from hellen_axis.alpha.public.ids import EntityId
+from hellen_axis.alpha.public.ids import EntityId, validate_archive_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,13 +80,20 @@ class TextValue:
 
 @dataclass(frozen=True, slots=True)
 class ReferenceValue:
-    """Значение ссылочной оси: идентификатор другого объекта."""
+    """Значение ссылочной оси: идентификатор другого объекта.
+
+    `archive_id=None` означает archive источника (same-archive shorthand).
+    Явный `archive_id` — cross-archive ссылка (только для axis с ANY).
+    """
 
     target: EntityId
+    archive_id: str | None = None
 
     def __post_init__(self) -> None:
         if not str(self.target):
             raise ValueError("reference target must be non-empty")
+        if self.archive_id is not None:
+            object.__setattr__(self, "archive_id", validate_archive_id(self.archive_id))
 
     @property
     def kind(self) -> Literal["reference"]:
