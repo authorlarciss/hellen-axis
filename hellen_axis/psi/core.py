@@ -62,11 +62,15 @@ class Core:
     async def fetch_many(self, ids: Sequence[EntityId]) -> tuple[Entity, ...]:
         return await self.storage.fetch_many(ids)
 
-    async def list_entities(self, include_deleted: bool = False) -> tuple[Entity, ...]:
-        return await self.storage.list_entities(include_deleted=include_deleted)
+    async def list_entities(
+        self, include_deleted: bool = False, archive_id: str | None = None
+    ) -> tuple[Entity, ...]:
+        return await self.storage.list_entities(
+            include_deleted=include_deleted, archive_id=archive_id
+        )
 
-    async def query(self, query: Query) -> QueryResult:
-        return await self.storage.query(query)
+    async def query(self, query: Query, *, archive_id: str | None = None) -> QueryResult:
+        return await self.storage.query(query, archive_id=archive_id)
 
     async def count(self) -> int:
         return await self.storage.count()

@@ -1,7 +1,11 @@
 """Контракт alpha для внешнего использования."""
 
+from hellen_axis.alpha.public import ARCHIVE_ID_AXIS_NAME as ARCHIVE_ID_AXIS_NAME
+from hellen_axis.alpha.public import ARCHIVE_ID_MAX_LENGTH as ARCHIVE_ID_MAX_LENGTH
+from hellen_axis.alpha.public import ARCHIVE_ID_RE as ARCHIVE_ID_RE
 from hellen_axis.alpha.public import AXIS_AUTHORITY as AXIS_AUTHORITY
 from hellen_axis.alpha.public import BINARY_OPS as BINARY_OPS
+from hellen_axis.alpha.public import DEFAULT_ARCHIVE_ID as DEFAULT_ARCHIVE_ID
 from hellen_axis.alpha.public import KIND_AXIS as KIND_AXIS
 from hellen_axis.alpha.public import KIND_AXIS_NAME as KIND_AXIS_NAME
 from hellen_axis.alpha.public import MULTI_OPS as MULTI_OPS
@@ -50,9 +54,14 @@ from hellen_axis.alpha.public import artifact_address as artifact_address
 from hellen_axis.alpha.public import content_hash_of as content_hash_of
 from hellen_axis.alpha.public import entity_address as entity_address
 from hellen_axis.alpha.public import make_artifact as make_artifact
+from hellen_axis.alpha.public import validate_archive_id as validate_archive_id
 
 __all__ = [
+    "ARCHIVE_ID_AXIS_NAME",
+    "ARCHIVE_ID_MAX_LENGTH",
+    "ARCHIVE_ID_RE",
     "AXIS_AUTHORITY",
+    "DEFAULT_ARCHIVE_ID",
     "BINARY_OPS",
     "KIND_AXIS",
     "KIND_AXIS_NAME",
@@ -102,4 +111,5 @@ __all__ = [
     "content_hash_of",
     "entity_address",
     "make_artifact",
+    "validate_archive_id",
 ]

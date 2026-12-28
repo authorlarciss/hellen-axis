@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 
 from hellen_axis.psi.contracts.alpha import (
+    ARCHIVE_ID_AXIS_NAME,
     Artifact,
     AxisDefinition,
     AxisKind,
@@ -287,6 +288,19 @@ def _check_condition(
     condition: Filter,
 ) -> list[DomainError]:
     errors: list[DomainError] = []
+    if condition.axis == ARCHIVE_ID_AXIS_NAME:
+        if condition.op in NUMERIC_OPERATORS:
+            return [
+                DomainError(
+                    code=ErrorCode.TYPE_MISMATCH,
+                    detail=(
+                        "archive_id is a virtual categorical axis; numeric operators are invalid"
+                    ),
+                    axis=condition.axis,
+                )
+            ]
+        return []
+
     axis = schema.axis(condition.axis)
     if axis is None:
         return [

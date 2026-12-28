@@ -15,6 +15,7 @@ from typing import BinaryIO
 from hellen_axis.delta.public.errors import StorageQueryError
 from hellen_axis.delta.public.interfaces import IReferenceIndex, ISimilarityIndex, IStorageEngine
 from hellen_axis.psi.contracts.alpha import (
+    ARCHIVE_ID_AXIS_NAME,
     KIND_AXIS_NAME,
     Artifact,
     ArtifactRef,
@@ -26,6 +27,7 @@ from hellen_axis.psi.contracts.alpha import (
     Entity,
     EntityId,
     ErrorCode,
+    FacetValue,
     Filter,
     MeasurableValue,
     Operator,
@@ -37,6 +39,7 @@ from hellen_axis.psi.contracts.alpha import (
     StorageCapability,
     StorageSchema,
     TextValue,
+    validate_archive_id,
 )
 from hellen_axis.psi.contracts.beta import (
     validate_artifact,
@@ -79,6 +82,9 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
     Разреженность честная: отсутствующая ось не материализуется ни во что
     (ADR-0010). Порядок выдачи — по `id`, чтобы контрактные тесты не
     зависели от порядка вставки.
+
+    Пока ключ остаётся raw `EntityId`; `archive_id` — metadata/query-фильтр.
+    Composite key partition `(archive_id, EntityId)` — следующий срез.
     """
 
     def __init__(self, schema: StorageSchema | None = None) -> None:
@@ -290,13 +296,22 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
     async def count(self) -> int:
         return sum(1 for entity in self._entities.values() if _visible(entity))
 
-    async def list_entities(self, include_deleted: bool = False) -> tuple[Entity, ...]:
+    async def list_entities(
+        self, include_deleted: bool = False, archive_id: str | None = None
+    ) -> tuple[Entity, ...]:
+        wanted_archive = validate_archive_id(archive_id) if archive_id is not None else None
         entities = (self._entities[entity_id] for entity_id in sorted(self._entities))
-        return tuple(entity for entity in entities if include_deleted or _visible(entity))
+        return tuple(
+            entity
+            for entity in entities
+            if (include_deleted or _visible(entity))
+            and (wanted_archive is None or entity.archive_id == wanted_archive)
+        )
 
     # --------------------------------------------------------------- запрос
 
-    async def query(self, query: Query) -> QueryResult:
+    async def query(self, query: Query, *, archive_id: str | None = None) -> QueryResult:
+        explicit_archive = validate_archive_id(archive_id) if archive_id is not None else None
         errors = validate_query(self._schema, query, self.capabilities())
         if errors:
             raise StorageQueryError(errors)
@@ -305,6 +320,12 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
             entity_id
             for entity_id in sorted(self._entities)
             if _visible(self._entities[entity_id])
+            and (
+                explicit_archive is None or self._entities[entity_id].archive_id == explicit_archive
+            )
+            and (
+                query.archive_id is None or self._entities[entity_id].archive_id == query.archive_id
+            )
             and all(_matches(self._entities[entity_id], condition) for condition in query.all)
         ]
         total = len(matched)
@@ -466,11 +487,13 @@ def _matches(entity: Entity, condition: Filter) -> bool:
     Отсутствие значения — false, кроме `none_of` и `not_exists`. Ось
     `kind` виртуальная: её значение — `Entity.kind`, а не фасет.
     """
-    values = (
-        (CategoricalValue(value=str(entity.kind)),)
-        if condition.axis == KIND_AXIS_NAME
-        else entity.facets.get(condition.axis)
-    )
+    values: tuple[FacetValue, ...] | None
+    if condition.axis == KIND_AXIS_NAME:
+        values = (CategoricalValue(value=str(entity.kind)),)
+    elif condition.axis == ARCHIVE_ID_AXIS_NAME:
+        values = (CategoricalValue(value=entity.archive_id),)
+    else:
+        values = entity.facets.get(condition.axis)
 
     if condition.op is Operator.EXISTS:
         return bool(values)

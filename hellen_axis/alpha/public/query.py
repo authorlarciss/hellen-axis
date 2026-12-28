@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from hellen_axis.alpha.public.ids import EntityId
+from hellen_axis.alpha.public.ids import EntityId, validate_archive_id
 
 
 class Operator(StrEnum):
@@ -107,6 +107,7 @@ class Query:
     not_: tuple[Filter, ...] = field(default=(), metadata={"alias": "not"})
     limit: int | None = None
     offset: int = 0
+    archive_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "all", tuple(self.all))
@@ -118,6 +119,8 @@ class Query:
             raise ValueError("query.limit must be a positive integer or None")
         if isinstance(self.offset, bool) or not isinstance(self.offset, int) or self.offset < 0:
             raise ValueError("query.offset must be a non-negative integer")
+        if self.archive_id is not None:
+            object.__setattr__(self, "archive_id", validate_archive_id(self.archive_id))
 
     @property
     def requires_unsupported(self) -> bool:
@@ -133,6 +136,7 @@ class QueryResult:
     total: int = 0
     limit: int | None = None
     offset: int = 0
+    archive_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "ids", tuple(self.ids))

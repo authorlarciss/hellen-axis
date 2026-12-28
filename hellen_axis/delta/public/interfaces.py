@@ -81,16 +81,27 @@ class IStorageEngine(ABC):
         """Объекты по идентификаторам; отсутствующие пропускаются."""
 
     @abstractmethod
-    async def query(self, query: Query) -> QueryResult:
-        """Исполнить запрос. Tombstone в выдачу не попадает."""
+    async def query(self, query: Query, *, archive_id: str | None = None) -> QueryResult:
+        """Исполнить запрос. Tombstone в выдачу не попадает.
+
+        `archive_id` — optional дополнительный scope-filter; `Query.archive_id`
+        остаётся частью самого запроса. Ключи/EntityId пока не партиционированы
+        по archive_id (следующий срез — composite key partition).
+        """
 
     @abstractmethod
     async def count(self) -> int:
         """Количество видимых объектов (tombstone не считается)."""
 
     @abstractmethod
-    async def list_entities(self, include_deleted: bool = False) -> tuple[Entity, ...]:
-        """Все объекты в порядке `id`; `include_deleted` — с tombstone."""
+    async def list_entities(
+        self, include_deleted: bool = False, archive_id: str | None = None
+    ) -> tuple[Entity, ...]:
+        """Все объекты в порядке `id`; `include_deleted` — с tombstone.
+
+        `archive_id` — optional фильтр по архиву; без него возвращаются все
+        архивы для backward compatibility legacy-данных.
+        """
 
     @abstractmethod
     async def put_artifact(self, artifact: Artifact) -> list[DomainError]:

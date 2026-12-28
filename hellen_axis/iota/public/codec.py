@@ -14,6 +14,7 @@ from typing import Any, cast
 from hellen_alphabet.psi.contracts.alpha import Actor, Capability, Kind, Provenance
 
 from hellen_axis.psi.contracts.alpha import (
+    DEFAULT_ARCHIVE_ID,
     Artifact,
     ArtifactRef,
     AxisDefinition,
@@ -316,6 +317,7 @@ def entity_to_data(entity: Entity) -> Json:
     return {
         "id": str(entity.id),
         "kind": str(entity.kind),
+        "archive_id": entity.archive_id,
         "provenance": provenance_to_data(entity.provenance),
         "capabilities": sorted(capability.value for capability in entity.capabilities),
         "facets": {
@@ -354,9 +356,17 @@ def _capabilities_from_data(data: Json) -> frozenset[Capability]:
 def entity_from_data(data: Json) -> Entity:
     deleted_raw = _opt_str(data, "deleted_at")
     origin_raw = data.get("origin")
+    archive_raw = data.get("archive_id")
+    if archive_raw is None:
+        archive_id = DEFAULT_ARCHIVE_ID
+    elif isinstance(archive_raw, str):
+        archive_id = archive_raw
+    else:
+        raise ValueError("archive_id: expected string")
     return Entity(
         id=EntityId(_str(data, "id")),
         kind=Kind(_str(data, "kind")),
+        archive_id=archive_id,
         provenance=provenance_from_data(_dict(data, "provenance")),
         capabilities=_capabilities_from_data(data),
         facets=_facets_from_data(data),

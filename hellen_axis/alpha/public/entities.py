@@ -22,7 +22,12 @@ from hellen_axis.alpha.public.facets import (
     ReferenceValue,
     TextValue,
 )
-from hellen_axis.alpha.public.ids import EntityId, entity_address
+from hellen_axis.alpha.public.ids import (
+    DEFAULT_ARCHIVE_ID,
+    EntityId,
+    entity_address,
+    validate_archive_id,
+)
 from hellen_axis.alpha.public.provenance import Derivation, FacetOwner, Origin
 
 
@@ -47,6 +52,7 @@ class Entity:
     origin: Origin | None = None
     deleted_at: datetime | None = None
     rev: int = 0
+    archive_id: str = DEFAULT_ARCHIVE_ID
 
     def __post_init__(self) -> None:
         if not str(self.id):
@@ -100,6 +106,7 @@ class Entity:
             raise ValueError("entity.rev must be a non-negative integer")
         if self.origin is not None and not isinstance(self.origin, Origin):
             raise TypeError("entity.origin must be an Origin")
+        object.__setattr__(self, "archive_id", validate_archive_id(self.archive_id))
 
     @property
     def address(self) -> Address:
