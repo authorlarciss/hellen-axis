@@ -23,6 +23,7 @@ from hellen_axis.psi.contracts.alpha import (
     MutationMode,
     Operator,
     Query,
+    RefClass,
     ReferenceValue,
     StorageCapability,
     StorageSchema,
@@ -205,6 +206,8 @@ def validate_entity(
             ):
                 target = known_entities.get(value.target)
                 if target is None:
+                    if axis.ref_class is RefClass.SOFT:
+                        continue
                     errors.append(
                         DomainError(
                             code=ErrorCode.DANGLING_REFERENCE,

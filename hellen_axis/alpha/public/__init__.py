@@ -23,6 +23,9 @@ from hellen_axis.alpha.public.axes import KIND_AXIS_NAME as KIND_AXIS_NAME
 from hellen_axis.alpha.public.axes import NAME_RE as NAME_RE
 from hellen_axis.alpha.public.axes import AxisDefinition as AxisDefinition
 from hellen_axis.alpha.public.axes import AxisKind as AxisKind
+from hellen_axis.alpha.public.axes import OnDelete as OnDelete
+from hellen_axis.alpha.public.axes import RefArchiveScope as RefArchiveScope
+from hellen_axis.alpha.public.axes import RefClass as RefClass
 from hellen_axis.alpha.public.capabilities import StorageCapability as StorageCapability
 from hellen_axis.alpha.public.entities import Entity as Entity
 from hellen_axis.alpha.public.errors import DomainError as DomainError
@@ -87,6 +90,9 @@ __all__ = [
     "ArtifactWrite",
     "AxisDefinition",
     "AxisKind",
+    "OnDelete",
+    "RefArchiveScope",
+    "RefClass",
     "Capability",
     "CategoricalValue",
     "DateValue",

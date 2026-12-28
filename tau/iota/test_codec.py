@@ -23,8 +23,11 @@ from hellen_axis.psi.contracts.alpha import (
     KindPolicy,
     MeasurableValue,
     MutationMode,
+    OnDelete,
     Origin,
     Provenance,
+    RefArchiveScope,
+    RefClass,
     ReferenceValue,
     StorageSchema,
     TextValue,
@@ -123,7 +126,31 @@ def test_legacy_axis_data_defaults_new_fields() -> None:
     assert axis.display is True
     assert axis.required is False
     assert axis.unit is None
+    assert axis.ref_class is RefClass.HARD
+    assert axis.ref_archive_scope is RefArchiveScope.SAME
+    assert axis.on_delete is OnDelete.RESTRICT
     assert schema.kind_policies == ()
+
+
+def test_reference_policy_schema_roundtrip() -> None:
+    schema = StorageSchema(
+        axes=(
+            AxisDefinition(
+                name="ref",
+                kind=AxisKind.REFERENCE,
+                target=Kind("note"),
+                ref_class=RefClass.SOFT,
+                ref_archive_scope=RefArchiveScope.ANY,
+                on_delete=OnDelete.CASCADE,
+            ),
+        )
+    )
+    restored = schema_from_data(schema_to_data(schema))
+    axis = restored.axis("ref")
+    assert axis is not None
+    assert axis.ref_class is RefClass.SOFT
+    assert axis.ref_archive_scope is RefArchiveScope.ANY
+    assert axis.on_delete is OnDelete.CASCADE
 
 
 def test_entity_roundtrip() -> None:

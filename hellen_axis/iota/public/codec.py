@@ -30,7 +30,10 @@ from hellen_axis.psi.contracts.alpha import (
     KindPolicy,
     MeasurableValue,
     MutationMode,
+    OnDelete,
     Origin,
+    RefArchiveScope,
+    RefClass,
     ReferenceValue,
     StorageSchema,
     TextValue,
@@ -115,6 +118,9 @@ def axis_to_data(axis: AxisDefinition) -> Json:
         "display": axis.display,
         "required": axis.required,
         "unit": axis.unit,
+        "ref_class": axis.ref_class.value,
+        "ref_archive_scope": axis.ref_archive_scope.value,
+        "on_delete": axis.on_delete.value,
     }
 
 
@@ -134,6 +140,21 @@ def axis_from_data(data: Json) -> AxisDefinition:
         display=_flag_default(data, "display", True),
         required=_flag_default(data, "required", False),
         unit=_opt_str(data, "unit"),
+        ref_class=(
+            RefClass.HARD
+            if (raw_ref_class := _opt_str(data, "ref_class")) is None
+            else RefClass(raw_ref_class)
+        ),
+        ref_archive_scope=(
+            RefArchiveScope.SAME
+            if (raw_ref_scope := _opt_str(data, "ref_archive_scope")) is None
+            else RefArchiveScope(raw_ref_scope)
+        ),
+        on_delete=(
+            OnDelete.RESTRICT
+            if (raw_on_delete := _opt_str(data, "on_delete")) is None
+            else OnDelete(raw_on_delete)
+        ),
     )
 
 

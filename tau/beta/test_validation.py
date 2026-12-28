@@ -28,6 +28,8 @@ from hellen_axis.psi.contracts.alpha import (
     Operator,
     Provenance,
     Query,
+    RefArchiveScope,
+    RefClass,
     ReferenceValue,
     StorageCapability,
     StorageSchema,
@@ -170,6 +172,52 @@ def test_reference_target_kind() -> None:
         capabilities=CAPS,
     )
     assert codes(errors) == {ErrorCode.REFERENCE_KIND_MISMATCH}
+
+
+def test_soft_reference_allows_missing_target_but_checks_resolved_kind() -> None:
+    schema = StorageSchema(
+        axes=(
+            AxisDefinition(
+                name="soft_ref",
+                kind=AxisKind.REFERENCE,
+                target=Kind("edit"),
+                ref_class=RefClass.SOFT,
+                ref_archive_scope=RefArchiveScope.ANY,
+            ),
+        )
+    )
+    missing = entity(soft_ref=(ReferenceValue(target=EntityId("missing")),))
+    assert validate_entity(schema, missing, known_entities={}, capabilities=CAPS) == []
+
+    wrong_kind = entity("target", kind="note")
+    errors = validate_entity(
+        schema,
+        entity(soft_ref=(ReferenceValue(target=EntityId("target")),)),
+        known_entities={EntityId("target"): wrong_kind},
+        capabilities=CAPS,
+    )
+    assert codes(errors) == {ErrorCode.REFERENCE_KIND_MISMATCH}
+
+    right_kind = entity("target", kind="edit")
+    assert (
+        validate_entity(
+            schema,
+            entity(soft_ref=(ReferenceValue(target=EntityId("target")),)),
+            known_entities={EntityId("target"): right_kind},
+            capabilities=CAPS,
+        )
+        == []
+    )
+
+
+def test_hard_reference_still_rejects_missing_target() -> None:
+    errors = validate_entity(
+        SCHEMA,
+        entity(author=(ReferenceValue(target=EntityId("missing")),)),
+        known_entities={},
+        capabilities=CAPS,
+    )
+    assert codes(errors) == {ErrorCode.DANGLING_REFERENCE}
 
 
 def test_artifact_check_requires_capability() -> None:

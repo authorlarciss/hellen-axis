@@ -40,11 +40,14 @@ from hellen_axis.alpha.public import Kind as Kind
 from hellen_axis.alpha.public import KindPolicy as KindPolicy
 from hellen_axis.alpha.public import MeasurableValue as MeasurableValue
 from hellen_axis.alpha.public import MutationMode as MutationMode
+from hellen_axis.alpha.public import OnDelete as OnDelete
 from hellen_axis.alpha.public import Operator as Operator
 from hellen_axis.alpha.public import Origin as Origin
 from hellen_axis.alpha.public import Provenance as Provenance
 from hellen_axis.alpha.public import Query as Query
 from hellen_axis.alpha.public import QueryResult as QueryResult
+from hellen_axis.alpha.public import RefArchiveScope as RefArchiveScope
+from hellen_axis.alpha.public import RefClass as RefClass
 from hellen_axis.alpha.public import ReferenceLink as ReferenceLink
 from hellen_axis.alpha.public import ReferenceValue as ReferenceValue
 from hellen_axis.alpha.public import SimilarHit as SimilarHit
@@ -78,6 +81,9 @@ __all__ = [
     "ArtifactWrite",
     "AxisDefinition",
     "AxisKind",
+    "OnDelete",
+    "RefArchiveScope",
+    "RefClass",
     "Capability",
     "CategoricalValue",
     "DateValue",
