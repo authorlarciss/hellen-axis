@@ -15,12 +15,14 @@ from typing import Any, BinaryIO, cast
 
 from hellen_axis.delta._internal.memory import MemoryStorage
 from hellen_axis.psi.contracts.alpha import (
+    DEFAULT_ARCHIVE_ID,
     Artifact,
     ArtifactRef,
     ArtifactWrite,
     AxisDefinition,
     DomainError,
     Entity,
+    EntityId,
     StorageSchema,
 )
 from hellen_axis.psi.contracts.iota import (
@@ -89,7 +91,10 @@ class JsonStorage(MemoryStorage):
             "schema": schema_to_data(self._schema),
             "entities": [
                 entity_to_data(entity)
-                for entity in sorted(self._entities.values(), key=lambda item: str(item.id))
+                for entity in sorted(
+                    self._entities.values(),
+                    key=lambda item: (item.archive_id, str(item.id)),
+                )
             ],
             "artifacts": [
                 {"content_hash": artifact.content_hash, "media_type": artifact.media_type}
@@ -144,6 +149,12 @@ class JsonStorage(MemoryStorage):
         if not errors:
             self._save()
         return errors
+
+    async def delete(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        deleted = await super().delete(entity_id, archive_id=archive_id)
+        if deleted:
+            self._save()
+        return deleted
 
     async def put_artifact(self, artifact: Artifact) -> list[DomainError]:
         errors = await super().put_artifact(artifact)

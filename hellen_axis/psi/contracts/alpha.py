@@ -29,6 +29,7 @@ from hellen_axis.alpha.public import Derivation as Derivation
 from hellen_axis.alpha.public import DomainError as DomainError
 from hellen_axis.alpha.public import Entity as Entity
 from hellen_axis.alpha.public import EntityId as EntityId
+from hellen_axis.alpha.public import EntityKey as EntityKey
 from hellen_axis.alpha.public import ErrorCode as ErrorCode
 from hellen_axis.alpha.public import FacetOwner as FacetOwner
 from hellen_axis.alpha.public import FacetValue as FacetValue
@@ -86,6 +87,7 @@ __all__ = [
     "DomainError",
     "Entity",
     "EntityId",
+    "EntityKey",
     "ErrorCode",
     "FacetOwner",
     "FacetValue",

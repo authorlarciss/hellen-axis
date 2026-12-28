@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from io import BytesIO
 from typing import BinaryIO
@@ -16,6 +16,7 @@ from hellen_axis.delta.public.errors import StorageQueryError
 from hellen_axis.delta.public.interfaces import IReferenceIndex, ISimilarityIndex, IStorageEngine
 from hellen_axis.psi.contracts.alpha import (
     ARCHIVE_ID_AXIS_NAME,
+    DEFAULT_ARCHIVE_ID,
     KIND_AXIS_NAME,
     Artifact,
     ArtifactRef,
@@ -26,6 +27,7 @@ from hellen_axis.psi.contracts.alpha import (
     DomainError,
     Entity,
     EntityId,
+    EntityKey,
     ErrorCode,
     FacetValue,
     Filter,
@@ -89,17 +91,30 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
 
     def __init__(self, schema: StorageSchema | None = None) -> None:
         self._schema = schema or StorageSchema()
-        self._entities: dict[EntityId, Entity] = {}
+        #: Composite key partition: (archive_id, EntityId).
+        self._entities: dict[EntityKey, Entity] = {}
         self._artifacts: dict[str, Artifact] = {}
         #: Артефакты, чьи байты лежат вне движка (ADR-0028).
         self._adopted: dict[str, ArtifactRef] = {}
-        #: Обратный индекс: цель -> ось -> источники (ADR-0021).
-        self._incoming: dict[EntityId, dict[str, set[EntityId]]] = {}
+        #: Обратный индекс: (archive, target) -> ось -> {(archive, source)}.
+        self._incoming: dict[EntityKey, dict[str, set[EntityKey]]] = {}
 
     # ---------------------------------------------------------------- схема
 
     async def get_schema(self) -> StorageSchema:
         return self._schema
+
+    def _known_for_archive(
+        self, archive_id: str, extra: Mapping[EntityId, Entity] | None = None
+    ) -> dict[EntityId, Entity]:
+        known = {
+            entity_id: entity
+            for (archive, entity_id), entity in self._entities.items()
+            if archive == archive_id
+        }
+        if extra is not None:
+            known.update(extra)
+        return known
 
     async def set_schema(self, schema: StorageSchema) -> list[DomainError]:
         errors: list[DomainError] = []
@@ -108,7 +123,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
                 validate_entity(
                     schema,
                     entity,
-                    known_entities=self._entities,
+                    known_entities=self._known_for_archive(entity.archive_id),
                     known_artifacts={*self._artifacts, *self._adopted},
                     capabilities=self.capabilities(),
                 )
@@ -126,7 +141,8 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
     # --------------------------------------------------------------- запись
 
     async def upsert(self, entity: Entity, *, expected_rev: int | None = None) -> list[DomainError]:
-        stored = self._entities.get(entity.id)
+        key: EntityKey = (validate_archive_id(entity.archive_id), entity.id)
+        stored = self._entities.get(key)
         conflict = _conflict(stored, expected_rev, entity.id)
         if conflict is not None:
             return [conflict]
@@ -134,7 +150,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         if policy_errors:
             return policy_errors
         stamped = replace(entity, rev=(stored.rev + 1) if stored else 1)
-        known = {**self._entities, stamped.id: stamped}
+        known = self._known_for_archive(key[0], {stamped.id: stamped})
         errors = validate_entity(
             self._schema,
             stamped,
@@ -153,37 +169,45 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         пачки», поэтому порядок объектов в пачке не важен. Пачка атомарна:
         при любой ошибке не пишется ничего.
         """
-        batch_ids = [entity.id for entity in entities]
+        batch_keys = [(validate_archive_id(entity.archive_id), entity.id) for entity in entities]
         duplicates = sorted(
-            {str(entity_id) for entity_id in batch_ids if batch_ids.count(entity_id) > 1}
+            {f"{key[0]}/{key[1]}" for key in batch_keys if batch_keys.count(key) > 1}
         )
         if duplicates:
             return [
                 DomainError(
                     code=ErrorCode.DUPLICATE_ENTITY,
-                    detail=f"entity id appears in batch more than once: {', '.join(duplicates)}",
-                    entity_id=EntityId(duplicates[0]),
+                    detail=(
+                        "entity id appears in batch more than once "
+                        f"within archive: {', '.join(duplicates)}"
+                    ),
+                    entity_id=EntityId(duplicates[0].split("/", 1)[1]),
                 )
             ]
 
-        known = {**self._entities, **{entity.id: entity for entity in entities}}
+        known_by_archive: dict[str, dict[EntityId, Entity]] = {}
+        for (archive, entity_id), entity in self._entities.items():
+            known_by_archive.setdefault(archive, {})[entity_id] = entity
+        for entity, key in zip(entities, batch_keys, strict=True):
+            known_by_archive.setdefault(key[0], {})[entity.id] = entity
+
         errors: list[DomainError] = []
-        for entity in entities:
-            stored = self._entities.get(entity.id)
+        for entity, key in zip(entities, batch_keys, strict=True):
+            stored = self._entities.get(key)
             errors.extend(validate_mutation(self._schema, stored, entity))
             errors.extend(
                 validate_entity(
                     self._schema,
                     entity,
-                    known_entities=known,
+                    known_entities=known_by_archive[key[0]],
                     known_artifacts={*self._artifacts, *self._adopted},
                     capabilities=self.capabilities(),
                 )
             )
         if errors:
             return errors
-        for entity in entities:
-            stored = self._entities.get(entity.id)
+        for entity, key in zip(entities, batch_keys, strict=True):
+            stored = self._entities.get(key)
             stamped = replace(entity, rev=(stored.rev + 1) if stored else 1)
             self._index(previous=stored, current=stamped)
         return []
@@ -209,8 +233,8 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
             allowed = set(filtered.ids)
 
         hits: list[SimilarHit] = []
-        for entity_id in sorted(self._entities):
-            entity = self._entities[entity_id]
+        for key in sorted(self._entities):
+            entity = self._entities[key]
             if not _visible(entity) or (allowed is not None and entity.id not in allowed):
                 continue
             reference = entity.artifacts.get(EMBEDDING_ROLE)
@@ -238,30 +262,34 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         """
         if previous is not None:
             self._unindex(previous)
-        self._entities[current.id] = current
+        current_key: EntityKey = (current.archive_id, current.id)
+        self._entities[current_key] = current
         for axis, values in current.facets.items():
             for value in values:
                 if isinstance(value, ReferenceValue):
-                    self._incoming.setdefault(value.target, {}).setdefault(axis, set()).add(
-                        current.id
+                    target_key: EntityKey = (current.archive_id, value.target)
+                    self._incoming.setdefault(target_key, {}).setdefault(axis, set()).add(
+                        current_key
                     )
 
     def _unindex(self, entity: Entity) -> None:
+        source_key: EntityKey = (entity.archive_id, entity.id)
         for axis, values in entity.facets.items():
             for value in values:
                 if not isinstance(value, ReferenceValue):
                     continue
-                by_axis = self._incoming.get(value.target)
+                target_key: EntityKey = (entity.archive_id, value.target)
+                by_axis = self._incoming.get(target_key)
                 if by_axis is None:
                     continue
                 sources = by_axis.get(axis)
                 if sources is None:
                     continue
-                sources.discard(entity.id)
+                sources.discard(source_key)
                 if not sources:
                     del by_axis[axis]
                 if not by_axis:
-                    del self._incoming[value.target]
+                    del self._incoming[target_key]
 
     async def references_to(
         self,
@@ -269,43 +297,67 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         axes: Sequence[str] | None = None,
         *,
         include_deleted: bool = False,
+        archive_id: str = DEFAULT_ARCHIVE_ID,
     ) -> tuple[ReferenceLink, ...]:
-        by_axis = self._incoming.get(entity_id, {})
+        archive = validate_archive_id(archive_id)
+        target_key: EntityKey = (archive, entity_id)
+        by_axis = self._incoming.get(target_key, {})
         wanted = sorted(by_axis) if axes is None else sorted({*axes} & {*by_axis})
         links: list[ReferenceLink] = []
         for axis in wanted:
-            for source in sorted(by_axis[axis]):
-                if include_deleted or _visible(self._entities.get(source)):
-                    links.append(ReferenceLink(axis=axis, entity_id=source))
+            for source_key in sorted(by_axis[axis]):
+                if include_deleted or _visible(self._entities.get(source_key)):
+                    links.append(ReferenceLink(axis=axis, entity_id=source_key[1]))
         return tuple(links)
 
     # --------------------------------------------------------------- чтение
 
-    async def get(self, entity_id: EntityId) -> Entity | None:
-        entity = self._entities.get(entity_id)
+    async def get(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> Entity | None:
+        archive = validate_archive_id(archive_id)
+        entity = self._entities.get((archive, entity_id))
         return entity if _visible(entity) else None
 
-    async def fetch_many(self, ids: Sequence[EntityId]) -> tuple[Entity, ...]:
+    async def fetch_many(
+        self, ids: Sequence[EntityId], archive_id: str = DEFAULT_ARCHIVE_ID
+    ) -> tuple[Entity, ...]:
+        archive = validate_archive_id(archive_id)
         found = (
-            self._entities[entity_id]
+            self._entities[(archive, entity_id)]
             for entity_id in ids
-            if entity_id in self._entities and _visible(self._entities[entity_id])
+            if (archive, entity_id) in self._entities
+            and _visible(self._entities[(archive, entity_id)])
         )
         return tuple(found)
 
-    async def count(self) -> int:
-        return sum(1 for entity in self._entities.values() if _visible(entity))
+    async def delete(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        archive = validate_archive_id(archive_id)
+        key: EntityKey = (archive, entity_id)
+        entity = self._entities.pop(key, None)
+        if entity is None:
+            return False
+        self._unindex(entity)
+        return True
+
+    async def exists(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        return await self.get(entity_id, archive_id=archive_id) is not None
+
+    async def count(self, archive_id: str | None = DEFAULT_ARCHIVE_ID) -> int:
+        wanted_archive = validate_archive_id(archive_id) if archive_id is not None else None
+        return sum(
+            1
+            for (archive, _), entity in self._entities.items()
+            if _visible(entity) and (wanted_archive is None or archive == wanted_archive)
+        )
 
     async def list_entities(
-        self, include_deleted: bool = False, archive_id: str | None = None
+        self, include_deleted: bool = False, archive_id: str | None = DEFAULT_ARCHIVE_ID
     ) -> tuple[Entity, ...]:
         wanted_archive = validate_archive_id(archive_id) if archive_id is not None else None
-        entities = (self._entities[entity_id] for entity_id in sorted(self._entities))
         return tuple(
-            entity
-            for entity in entities
-            if (include_deleted or _visible(entity))
-            and (wanted_archive is None or entity.archive_id == wanted_archive)
+            self._entities[key]
+            for key in sorted(self._entities)
+            if (include_deleted or _visible(self._entities[key]))
+            and (wanted_archive is None or key[0] == wanted_archive)
         )
 
     # --------------------------------------------------------------- запрос
@@ -316,17 +368,22 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         if errors:
             raise StorageQueryError(errors)
 
+        has_archive_filter = any(condition.axis == ARCHIVE_ID_AXIS_NAME for condition in query.all)
+        if explicit_archive is not None:
+            scope = explicit_archive
+        elif query.archive_id is not None:
+            scope = query.archive_id
+        elif has_archive_filter:
+            scope = None
+        else:
+            scope = DEFAULT_ARCHIVE_ID
+
         matched = [
-            entity_id
-            for entity_id in sorted(self._entities)
-            if _visible(self._entities[entity_id])
-            and (
-                explicit_archive is None or self._entities[entity_id].archive_id == explicit_archive
-            )
-            and (
-                query.archive_id is None or self._entities[entity_id].archive_id == query.archive_id
-            )
-            and all(_matches(self._entities[entity_id], condition) for condition in query.all)
+            key[1]
+            for key in sorted(self._entities)
+            if _visible(self._entities[key])
+            and (scope is None or key[0] == scope)
+            and all(_matches(self._entities[key], condition) for condition in query.all)
         ]
         total = len(matched)
         window = matched[query.offset :]

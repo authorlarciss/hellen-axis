@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import BinaryIO
 
 from hellen_axis.psi.contracts.alpha import (
+    DEFAULT_ARCHIVE_ID,
     Artifact,
     ArtifactRef,
     ArtifactWrite,
@@ -73,34 +74,43 @@ class IStorageEngine(ABC):
         """
 
     @abstractmethod
-    async def get(self, entity_id: EntityId) -> Entity | None:
-        """Объект по идентификатору или `None` (tombstone невидим)."""
+    async def get(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> Entity | None:
+        """Объект по composite key `(archive_id, id)` или `None` (tombstone невидим)."""
 
     @abstractmethod
-    async def fetch_many(self, ids: Sequence[EntityId]) -> tuple[Entity, ...]:
-        """Объекты по идентификаторам; отсутствующие пропускаются."""
+    async def fetch_many(
+        self, ids: Sequence[EntityId], archive_id: str = DEFAULT_ARCHIVE_ID
+    ) -> tuple[Entity, ...]:
+        """Объекты по идентификаторам одного архива; отсутствующие пропускаются."""
+
+    @abstractmethod
+    async def delete(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        """Удалить объект из архива (hard delete) и обновить обратный индекс."""
+
+    @abstractmethod
+    async def exists(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        """Есть ли видимый объект по composite key."""
 
     @abstractmethod
     async def query(self, query: Query, *, archive_id: str | None = None) -> QueryResult:
-        """Исполнить запрос. Tombstone в выдачу не попадает.
+        """Исполнить запрос в scope одного архива (default `legacy`).
 
-        `archive_id` — optional дополнительный scope-filter; `Query.archive_id`
-        остаётся частью самого запроса. Ключи/EntityId пока не партиционированы
-        по archive_id (следующий срез — composite key partition).
+        `Query.archive_id` или явный `archive_id` выбирает архив; виртуальный
+        `Filter(axis="archive_id")` без scope работает как явный фильтр.
+        Tombstone в выдачу не попадает.
         """
 
     @abstractmethod
-    async def count(self) -> int:
-        """Количество видимых объектов (tombstone не считается)."""
+    async def count(self, archive_id: str | None = DEFAULT_ARCHIVE_ID) -> int:
+        """Количество видимых объектов архива (None — все архивы)."""
 
     @abstractmethod
     async def list_entities(
-        self, include_deleted: bool = False, archive_id: str | None = None
+        self, include_deleted: bool = False, archive_id: str | None = DEFAULT_ARCHIVE_ID
     ) -> tuple[Entity, ...]:
-        """Все объекты в порядке `id`; `include_deleted` — с tombstone.
+        """Объекты в порядке `(archive_id, id)`; default scope — `legacy`.
 
-        `archive_id` — optional фильтр по архиву; без него возвращаются все
-        архивы для backward compatibility legacy-данных.
+        `archive_id=None` — все архивы. `include_deleted` — с tombstone.
         """
 
     @abstractmethod
@@ -152,12 +162,12 @@ class IReferenceIndex(ABC):
         axes: Sequence[str] | None = None,
         *,
         include_deleted: bool = False,
+        archive_id: str = DEFAULT_ARCHIVE_ID,
     ) -> tuple[ReferenceLink, ...]:
-        """Входящие ссылки на объект: `(ось, объект-источник)`.
+        """Входящие ссылки на объект в scope одного архива.
 
-        `axes=None` — по всем осям; пустая последовательность — ни по одной.
-        Ссылки из tombstone по умолчанию не отдаются. Порядок
-        детерминирован: по оси, затем по `id` источника.
+        Same-archive shorthand: цель и источники принадлежат `archive_id`;
+        другой архив не смешивается. Порядок: по оси, затем по `id` источника.
         """
 
 

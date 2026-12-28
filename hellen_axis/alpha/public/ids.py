@@ -25,6 +25,9 @@ ARCHIVE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 #: Виртуальная ось/фильтр archive_id (не входит в StorageSchema).
 ARCHIVE_ID_AXIS_NAME = "archive_id"
 
+#: Composite storage key: (archive_id, EntityId). Opaque partition key.
+EntityKey = tuple[str, EntityId]
+
 
 def validate_archive_id(value: str) -> str:
     """Проверить non-empty ASCII opaque archive_id."""
@@ -59,6 +62,7 @@ __all__ = [
     "AXIS_AUTHORITY",
     "DEFAULT_ARCHIVE_ID",
     "EntityId",
+    "EntityKey",
     "artifact_address",
     "entity_address",
     "validate_archive_id",

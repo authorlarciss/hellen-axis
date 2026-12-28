@@ -42,6 +42,7 @@ from hellen_axis.alpha.public.ids import ARCHIVE_ID_RE as ARCHIVE_ID_RE
 from hellen_axis.alpha.public.ids import AXIS_AUTHORITY as AXIS_AUTHORITY
 from hellen_axis.alpha.public.ids import DEFAULT_ARCHIVE_ID as DEFAULT_ARCHIVE_ID
 from hellen_axis.alpha.public.ids import EntityId as EntityId
+from hellen_axis.alpha.public.ids import EntityKey as EntityKey
 from hellen_axis.alpha.public.ids import artifact_address as artifact_address
 from hellen_axis.alpha.public.ids import entity_address as entity_address
 from hellen_axis.alpha.public.ids import validate_archive_id as validate_archive_id
@@ -95,6 +96,7 @@ __all__ = [
     "DomainError",
     "Entity",
     "EntityId",
+    "EntityKey",
     "ErrorCode",
     "FacetOwner",
     "FacetValue",

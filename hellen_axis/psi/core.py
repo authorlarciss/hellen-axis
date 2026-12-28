@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import BinaryIO
 
 from hellen_axis.psi.contracts.alpha import (
+    DEFAULT_ARCHIVE_ID,
     Artifact,
     ArtifactRef,
     ArtifactWrite,
@@ -56,14 +57,22 @@ class Core:
     async def bulk_upsert(self, entities: Sequence[Entity]) -> list[DomainError]:
         return await self.storage.bulk_upsert(entities)
 
-    async def get(self, entity_id: EntityId) -> Entity | None:
-        return await self.storage.get(entity_id)
+    async def get(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> Entity | None:
+        return await self.storage.get(entity_id, archive_id=archive_id)
 
-    async def fetch_many(self, ids: Sequence[EntityId]) -> tuple[Entity, ...]:
-        return await self.storage.fetch_many(ids)
+    async def fetch_many(
+        self, ids: Sequence[EntityId], archive_id: str = DEFAULT_ARCHIVE_ID
+    ) -> tuple[Entity, ...]:
+        return await self.storage.fetch_many(ids, archive_id=archive_id)
+
+    async def delete(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        return await self.storage.delete(entity_id, archive_id=archive_id)
+
+    async def exists(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        return await self.storage.exists(entity_id, archive_id=archive_id)
 
     async def list_entities(
-        self, include_deleted: bool = False, archive_id: str | None = None
+        self, include_deleted: bool = False, archive_id: str | None = DEFAULT_ARCHIVE_ID
     ) -> tuple[Entity, ...]:
         return await self.storage.list_entities(
             include_deleted=include_deleted, archive_id=archive_id
@@ -72,8 +81,8 @@ class Core:
     async def query(self, query: Query, *, archive_id: str | None = None) -> QueryResult:
         return await self.storage.query(query, archive_id=archive_id)
 
-    async def count(self) -> int:
-        return await self.storage.count()
+    async def count(self, archive_id: str | None = DEFAULT_ARCHIVE_ID) -> int:
+        return await self.storage.count(archive_id=archive_id)
 
     async def put_artifact(self, artifact: Artifact) -> list[DomainError]:
         return await self.storage.put_artifact(artifact)
@@ -108,12 +117,16 @@ class Core:
         axes: Sequence[str] | None = None,
         *,
         include_deleted: bool = False,
+        archive_id: str = DEFAULT_ARCHIVE_ID,
     ) -> tuple[ReferenceLink, ...]:
         """Входящие ссылки; бэкенд обязан реализовать `IReferenceIndex`."""
         if not isinstance(self.storage, IReferenceIndex):
             raise UnsupportedCapabilityError(StorageCapability.TRAVERSE_REFERENCES)
         return await self.storage.references_to(
-            entity_id, axes=axes, include_deleted=include_deleted
+            entity_id,
+            axes=axes,
+            include_deleted=include_deleted,
+            archive_id=archive_id,
         )
 
     async def similar_to(

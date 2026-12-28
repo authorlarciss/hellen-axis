@@ -15,12 +15,14 @@ from typing import Any, BinaryIO, cast
 
 from hellen_axis.delta._internal.memory import MemoryStorage
 from hellen_axis.psi.contracts.alpha import (
+    DEFAULT_ARCHIVE_ID,
     Artifact,
     ArtifactRef,
     ArtifactWrite,
     AxisDefinition,
     DomainError,
     Entity,
+    EntityId,
     StorageSchema,
 )
 from hellen_axis.psi.contracts.iota import (
@@ -54,13 +56,38 @@ class SqliteStorage(MemoryStorage):
         else:
             self._save()
 
+    def _create_entities_table(self) -> None:
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS entities ("
+            "archive_id TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, "
+            "PRIMARY KEY (archive_id, id))"
+        )
+
+    def _migrate_entities_table(self) -> None:
+        old_rows = list(self._conn.execute("SELECT id, data FROM entities"))
+        self._conn.execute("ALTER TABLE entities RENAME TO entities_legacy")
+        self._create_entities_table()
+        for _old_id, raw in old_rows:
+            payload = json.loads(str(raw))
+            if not isinstance(payload, dict):
+                raise ValueError("entities.data must be a JSON object")
+            if payload.get("archive_id") is None:
+                payload["archive_id"] = DEFAULT_ARCHIVE_ID
+            entity = entity_from_data(cast(Json, payload))
+            self._conn.execute(
+                "INSERT INTO entities (archive_id, id, data) VALUES (?, ?, ?)",
+                (
+                    entity.archive_id,
+                    str(entity.id),
+                    json.dumps(entity_to_data(entity), ensure_ascii=False),
+                ),
+            )
+        self._conn.execute("DROP TABLE entities_legacy")
+
     def _create(self) -> None:
         with self._conn:
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-            )
-            self._conn.execute(
-                "CREATE TABLE IF NOT EXISTS entities (id TEXT PRIMARY KEY, data TEXT NOT NULL)"
             )
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS artifacts ("
@@ -69,6 +96,13 @@ class SqliteStorage(MemoryStorage):
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS adopted (hash TEXT PRIMARY KEY, data TEXT NOT NULL)"
             )
+            columns = {
+                str(row[1]) for row in self._conn.execute("PRAGMA table_info(entities)").fetchall()
+            }
+            if not columns:
+                self._create_entities_table()
+            elif "archive_id" not in columns:
+                self._migrate_entities_table()
 
     def _has_state(self) -> bool:
         row = self._conn.execute("SELECT 1 FROM meta WHERE key = 'schema' LIMIT 1").fetchone()
@@ -84,7 +118,7 @@ class SqliteStorage(MemoryStorage):
 
         self._entities = {}
         self._incoming = {}
-        for data in self._conn.execute("SELECT data FROM entities ORDER BY id"):
+        for data in self._conn.execute("SELECT data FROM entities ORDER BY archive_id, id"):
             self._index(None, entity_from_data(cast(Json, json.loads(str(data[0])))))
 
         self._artifacts = {}
@@ -115,10 +149,13 @@ class SqliteStorage(MemoryStorage):
                 "INSERT INTO meta (key, value) VALUES ('schema', ?)",
                 (json.dumps(schema_to_data(self._schema), ensure_ascii=False),),
             )
-            for entity in sorted(self._entities.values(), key=lambda item: str(item.id)):
+            for entity in sorted(
+                self._entities.values(), key=lambda item: (item.archive_id, str(item.id))
+            ):
                 self._conn.execute(
-                    "INSERT INTO entities (id, data) VALUES (?, ?)",
+                    "INSERT INTO entities (archive_id, id, data) VALUES (?, ?, ?)",
                     (
+                        entity.archive_id,
                         str(entity.id),
                         json.dumps(entity_to_data(entity), ensure_ascii=False),
                     ),
@@ -166,6 +203,12 @@ class SqliteStorage(MemoryStorage):
         if not errors:
             self._save()
         return errors
+
+    async def delete(self, entity_id: EntityId, archive_id: str = DEFAULT_ARCHIVE_ID) -> bool:
+        deleted = await super().delete(entity_id, archive_id=archive_id)
+        if deleted:
+            self._save()
+        return deleted
 
     async def put_artifact(self, artifact: Artifact) -> list[DomainError]:
         errors = await super().put_artifact(artifact)
