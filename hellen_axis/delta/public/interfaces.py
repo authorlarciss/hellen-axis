@@ -183,13 +183,15 @@ class ISimilarityIndex(ABC):
         k: int = 10,
         min_score: float | None = None,
         where: Query | None = None,
+        archive_id: str | None = DEFAULT_ARCHIVE_ID,
     ) -> tuple[SimilarHit, ...]:
         """`k` ближайших объектов в пространстве модели `model`.
 
         `model` — ключ `plugin@version`: векторы разных моделей не
-        сравниваются. Порядок — по убыванию скора, при равных скорах по
-        `id`. `where` фильтрует кандидатов до сравнения; его `limit`/`offset`
-        игнорируются.
+        сравниваются. Default scope — `archive_id="legacy"`; явный
+        `archive_id=None` означает все архивы. `where` фильтрует кандидатов
+        до сравнения в том же archive scope; его `limit`/`offset` игнорируются.
+        Порядок — `(-score, archive_id, id)`.
         """
 
 

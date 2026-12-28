@@ -20,6 +20,7 @@ from hellen_axis.iota.public.embeddings import (
     model_key,
 )
 from hellen_axis.psi.contracts.alpha import (
+    DEFAULT_ARCHIVE_ID,
     Artifact,
     ArtifactRef,
     AxisDefinition,
@@ -812,6 +813,7 @@ async def run_similarity_index_contract(
     await _check_similarity_model_isolation(engine, model)
     await _check_similarity_tombstone(engine, model)
     await _check_similarity_ties(engine, model)
+    await _check_similarity_archive_scope(engine)
     await _check_similarity_rejections(engine, model)
 
 
@@ -822,6 +824,7 @@ async def _embed(
     derivation: Derivation,
     *,
     facets: dict[str, tuple[FacetValue, ...]] | None = None,
+    archive_id: str = DEFAULT_ARCHIVE_ID,
 ) -> None:
     """Объект с артефактом `embedding` и происхождением модели."""
     artifact = make_embedding_artifact(vector)
@@ -830,6 +833,7 @@ async def _embed(
     entity = Entity(
         id=EntityId(entity_id),
         kind=Kind("edit"),
+        archive_id=archive_id,
         provenance=_PROVENANCE,
         facets=facets or {},
     )
@@ -924,6 +928,53 @@ async def _check_similarity_ties(engine: IStorageEngine, model: str) -> None:
     assert [hit.id for hit in hits] == [EntityId("tie-a"), EntityId("tie-b")], (
         "equal scores must be ordered by id for determinism"
     )
+
+
+async def _check_similarity_archive_scope(engine: IStorageEngine) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    deriv = Derivation(plugin="archive-embedder", version="1", at=datetime(2026, 1, 1, tzinfo=UTC))
+    archive_model = model_key(deriv) or ""
+    await _embed(engine, "sim-same", (1.0, 0.0), deriv)
+    await _embed(
+        engine,
+        "sim-same",
+        (1.0, 0.0),
+        deriv,
+        archive_id="archive-a",
+    )
+
+    legacy_hits = await engine.similar_to([1.0, 0.0], model=archive_model)
+    assert [(hit.id, hit.archive_id) for hit in legacy_hits] == [
+        (EntityId("sim-same"), "legacy")
+    ], "default similar_to scope must be legacy"
+
+    other_hits = await engine.similar_to([1.0, 0.0], model=archive_model, archive_id="archive-a")
+    assert [(hit.id, hit.archive_id) for hit in other_hits] == [
+        (EntityId("sim-same"), "archive-a")
+    ], "archive scope must isolate same raw id"
+
+    all_hits = await engine.similar_to([1.0, 0.0], model=archive_model, archive_id=None)
+    assert [(hit.id, hit.archive_id) for hit in all_hits] == [
+        (EntityId("sim-same"), "archive-a"),
+        (EntityId("sim-same"), "legacy"),
+    ], "all-archives hits must be ordered by (-score, archive_id, id)"
+
+    assert (
+        await engine.similar_to(
+            [1.0, 0.0],
+            model=archive_model,
+            archive_id="archive-a",
+            where=Query(archive_id="archive-b"),
+        )
+        == ()
+    ), "where archive scope must not escape archive_id"
+    scoped = await engine.similar_to(
+        [1.0, 0.0],
+        model=archive_model,
+        archive_id="archive-a",
+        where=Query(archive_id="archive-a"),
+    )
+    assert [(hit.id, hit.archive_id) for hit in scoped] == [(EntityId("sim-same"), "archive-a")]
 
 
 async def _check_similarity_rejections(engine: IStorageEngine, model: str) -> None:

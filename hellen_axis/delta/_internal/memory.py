@@ -222,20 +222,29 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
         k: int = 10,
         min_score: float | None = None,
         where: Query | None = None,
+        archive_id: str | None = DEFAULT_ARCHIVE_ID,
     ) -> tuple[SimilarHit, ...]:
-        """Перебор по объектам с артефактом `embedding` (ADR-0023)."""
+        """Перебор по объектам с артефактом `embedding` в archive scope (ADR-0023)."""
         if k < 1:
             raise ValueError("k must be at least 1")
-
-        allowed: set[EntityId] | None = None
+        scope = validate_archive_id(archive_id) if archive_id is not None else None
         if where is not None:
-            filtered = await self.query(replace(where, limit=None, offset=0))
-            allowed = set(filtered.ids)
+            errors = validate_query(self._schema, where, self.capabilities())
+            if errors:
+                raise StorageQueryError(errors)
 
         hits: list[SimilarHit] = []
         for key in sorted(self._entities):
+            if scope is not None and key[0] != scope:
+                continue
+            if where is not None and where.archive_id is not None and key[0] != where.archive_id:
+                continue
             entity = self._entities[key]
-            if not _visible(entity) or (allowed is not None and entity.id not in allowed):
+            if not _visible(entity):
+                continue
+            if where is not None and not all(
+                _matches(entity, condition) for condition in where.all
+            ):
                 continue
             reference = entity.artifacts.get(EMBEDDING_ROLE)
             if reference is None or model_key(reference.derived_by) != model:
@@ -246,9 +255,9 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
             score = cosine_similarity(vector, decode_embedding(artifact.data))
             if min_score is not None and score < min_score:
                 continue
-            hits.append(SimilarHit(id=entity.id, score=score))
+            hits.append(SimilarHit(id=entity.id, score=score, archive_id=key[0]))
 
-        hits.sort(key=lambda hit: (-hit.score, str(hit.id)))
+        hits.sort(key=lambda hit: (-hit.score, hit.archive_id, str(hit.id)))
         return tuple(hits[:k])
 
     # ------------------------------------------------------ обратные ссылки

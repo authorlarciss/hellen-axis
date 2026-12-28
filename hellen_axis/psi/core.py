@@ -137,12 +137,18 @@ class Core:
         k: int = 10,
         min_score: float | None = None,
         where: Query | None = None,
+        archive_id: str | None = DEFAULT_ARCHIVE_ID,
     ) -> tuple[SimilarHit, ...]:
         """Близость; бэкенд обязан реализовать `ISimilarityIndex`."""
         if not isinstance(self.storage, ISimilarityIndex):
             raise UnsupportedCapabilityError(StorageCapability.SIMILARITY_SEARCH)
         return await self.storage.similar_to(
-            vector, model=model, k=k, min_score=min_score, where=where
+            vector,
+            model=model,
+            k=k,
+            min_score=min_score,
+            where=where,
+            archive_id=archive_id,
         )
 
     def capabilities(self) -> frozenset[StorageCapability]:
