@@ -45,5 +45,40 @@ def test_query_limits() -> None:
 def test_query_result() -> None:
     result = QueryResult(ids=(EntityId("a"),), total=1)
     assert result.ids == (EntityId("a"),)
+    assert result.keys == ()
+    assert result.archive_id is None
     with pytest.raises(ValueError):
         QueryResult(total=-1)
+
+
+def test_query_result_canonical_keys_and_scope() -> None:
+    result = QueryResult(
+        ids=(EntityId("a"),),
+        keys=(("legacy", EntityId("a")),),
+        archive_id="legacy",
+        total=1,
+    )
+    assert result.keys == (("legacy", EntityId("a")),)
+    assert result.archive_id == "legacy"
+
+    with pytest.raises(ValueError):
+        QueryResult(ids=(EntityId("a"),), keys=(("legacy", EntityId("a"), "extra"),))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"ids": (EntityId("a"),), "keys": (("legacy", EntityId("a")), ("legacy", EntityId("b")))},
+        {"ids": (EntityId("a"),), "keys": (("legacy", EntityId("b")),)},
+        {
+            "ids": (EntityId("a"),),
+            "keys": (("legacy", EntityId("a")),),
+            "archive_id": "archive-a",
+        },
+        {"ids": (EntityId("a"),), "keys": (("bad id", EntityId("a")),)},
+        {"ids": (EntityId("a"),), "keys": (("legacy",),)},
+    ],
+)
+def test_query_result_keys_validation(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        QueryResult(**kwargs)  # type: ignore[arg-type]

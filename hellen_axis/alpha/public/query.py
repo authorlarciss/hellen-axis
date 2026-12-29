@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from hellen_axis.alpha.public.ids import EntityId, validate_archive_id
+from hellen_axis.alpha.public.ids import (
+    EntityId,
+    EntityKey,
+    validate_archive_id,
+)
 
 
 class Operator(StrEnum):
@@ -130,16 +134,23 @@ class Query:
 
 @dataclass(frozen=True, slots=True)
 class QueryResult:
-    """Выдача запроса: только идентификаторы и метаданные пагинации."""
+    """Выдача запроса: ids + canonical composite keys + scope metadata.
+
+    `keys` additive: пустой tuple допустим для legacy-вызовов; если задан,
+    обязан совпадать с `ids` по длине и raw id, а archive_id ключей — с
+    `archive_id` scope (если scope задан).
+    """
 
     ids: tuple[EntityId, ...] = ()
     total: int = 0
     limit: int | None = None
     offset: int = 0
     archive_id: str | None = None
+    keys: tuple[EntityKey, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "ids", tuple(self.ids))
+        object.__setattr__(self, "keys", tuple(self.keys))
         if isinstance(self.total, bool) or not isinstance(self.total, int) or self.total < 0:
             raise ValueError("query result total must be a non-negative integer")
         if self.limit is not None and (
@@ -148,6 +159,25 @@ class QueryResult:
             raise ValueError("query result limit must be a positive integer or None")
         if isinstance(self.offset, bool) or not isinstance(self.offset, int) or self.offset < 0:
             raise ValueError("query result offset must be a non-negative integer")
+        if self.archive_id is not None:
+            object.__setattr__(self, "archive_id", validate_archive_id(self.archive_id))
+        validated_keys: list[tuple[str, EntityId]] = []
+        for key in self.keys:
+            if not isinstance(key, tuple) or len(key) != 2:
+                raise ValueError("query result keys must be (archive_id, EntityId) pairs")
+            archive, entity_id = key
+            archive = validate_archive_id(archive)
+            if not str(entity_id):
+                raise ValueError("query result key id must be non-empty")
+            validated_keys.append((archive, EntityId(str(entity_id))))
+        object.__setattr__(self, "keys", tuple(validated_keys))
+        if self.keys:
+            if len(self.keys) != len(self.ids):
+                raise ValueError("query result keys/ids length mismatch")
+            if any(key[1] != entity_id for key, entity_id in zip(self.keys, self.ids, strict=True)):
+                raise ValueError("query result keys/ids raw id mismatch")
+            if self.archive_id is not None and any(key[0] != self.archive_id for key in self.keys):
+                raise ValueError("query result keys archive_id mismatch with scope")
 
 
 __all__ = [

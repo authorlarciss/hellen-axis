@@ -102,10 +102,38 @@ async def test_coexistence_get_fetch_delete_exists_defaults(kind: str, tmp_path:
             EntityId("other"),
             EntityId("same"),
         )
+        default_result = await storage.query(Query())
+        assert default_result.archive_id == "legacy"
+        assert default_result.keys == (("legacy", EntityId("same")),)
+
         by_filter = await storage.query(
             Query(all=(Filter(axis="archive_id", op=Operator.CONTAINS, values=("archive-a",)),))
         )
         assert by_filter.ids == (EntityId("other"), EntityId("same"))
+        assert by_filter.archive_id is None
+        assert by_filter.keys == (
+            ("archive-a", EntityId("other")),
+            ("archive-a", EntityId("same")),
+        )
+
+        all_result = await storage.query(
+            Query(
+                all=(
+                    Filter(
+                        axis="archive_id",
+                        op=Operator.ANY_OF,
+                        values=("legacy", "archive-a"),
+                    ),
+                )
+            )
+        )
+        assert all_result.archive_id is None
+        assert all_result.ids == (EntityId("other"), EntityId("same"), EntityId("same"))
+        assert all_result.keys == (
+            ("archive-a", EntityId("other")),
+            ("archive-a", EntityId("same")),
+            ("legacy", EntityId("same")),
+        )
 
         assert await storage.delete(EntityId("same")) is True
         assert await storage.get(EntityId("same")) is None

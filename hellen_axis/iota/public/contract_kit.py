@@ -168,6 +168,7 @@ async def run_storage_contract(factory: _BACKEND, schema: StorageSchema | None =
     engine = factory(schema)
     await _check_schema(engine, schema)
     await _check_write(engine)
+    await _check_query_result_refs(engine)
     await _check_missing_semantics(engine)
     await _check_facets(engine)
     await _check_sparsity(engine)
@@ -209,6 +210,32 @@ async def _check_write(engine: IStorageEngine) -> None:
         Query(all=(Filter(axis="kind", op=Operator.CONTAINS, values=("note",)),))
     )
     assert _ids(kind_notes) == ["c-3"], "kind query must find other kinds"
+
+
+async def _check_query_result_refs(engine: IStorageEngine) -> None:
+    result = await engine.query(
+        Query(all=(Filter(axis="kind", op=Operator.CONTAINS, values=("edit",)),))
+    )
+    assert result.archive_id == DEFAULT_ARCHIVE_ID, "scoped query must populate archive_id"
+    assert len(result.keys) == len(result.ids), "keys/ids parity"
+    assert result.keys == tuple((DEFAULT_ARCHIVE_ID, entity_id) for entity_id in result.ids), (
+        "keys must carry canonical (archive_id, id)"
+    )
+    all_result = await engine.query(
+        Query(
+            all=(
+                Filter(
+                    axis="archive_id",
+                    op=Operator.CONTAINS,
+                    values=(DEFAULT_ARCHIVE_ID,),
+                ),
+            )
+        )
+    )
+    assert all_result.archive_id is None, "virtual archive filter has no single scope"
+    assert all_result.keys == tuple(
+        (DEFAULT_ARCHIVE_ID, entity_id) for entity_id in all_result.ids
+    ), "all-archives query keys must stay canonical"
 
 
 async def _check_revisions(engine: IStorageEngine) -> None:

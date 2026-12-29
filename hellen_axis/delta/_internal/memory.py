@@ -397,17 +397,24 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
             scope = DEFAULT_ARCHIVE_ID
 
         matched = [
-            key[1]
+            key
             for key in sorted(self._entities)
             if _visible(self._entities[key])
             and (scope is None or key[0] == scope)
             and all(_matches(self._entities[key], condition) for condition in query.all)
         ]
         total = len(matched)
-        window = matched[query.offset :]
+        window_keys = matched[query.offset :]
         if query.limit is not None:
-            window = window[: query.limit]
-        return QueryResult(ids=tuple(window), total=total, limit=query.limit, offset=query.offset)
+            window_keys = window_keys[: query.limit]
+        return QueryResult(
+            ids=tuple(key[1] for key in window_keys),
+            keys=tuple(window_keys),
+            archive_id=scope,
+            total=total,
+            limit=query.limit,
+            offset=query.offset,
+        )
 
     # ------------------------------------------------------------ артефакты
 
