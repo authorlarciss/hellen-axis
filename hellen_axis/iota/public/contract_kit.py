@@ -841,6 +841,7 @@ async def run_similarity_index_contract(
     await _check_similarity_tombstone(engine, model)
     await _check_similarity_ties(engine, model)
     await _check_similarity_archive_scope(engine)
+    await _check_similarity_chunks(engine)
     await _check_similarity_rejections(engine, model)
 
 
@@ -852,12 +853,14 @@ async def _embed(
     *,
     facets: dict[str, tuple[FacetValue, ...]] | None = None,
     archive_id: str = DEFAULT_ARCHIVE_ID,
+    role: str = EMBEDDING_ROLE,
 ) -> None:
-    """Объект с артефактом `embedding` и происхождением модели."""
+    """Объект с артефактом `embedding[role]` и происхождением модели."""
     artifact = make_embedding_artifact(vector)
     errors = await engine.put_artifact(artifact)
     assert errors == [], f"put_artifact of embedding failed: {errors}"
-    entity = Entity(
+    existing = await engine.get(EntityId(entity_id), archive_id=archive_id)
+    base = existing or Entity(
         id=EntityId(entity_id),
         kind=Kind("edit"),
         archive_id=archive_id,
@@ -872,7 +875,7 @@ async def _embed(
     )
     from dataclasses import replace
 
-    stored = replace(entity, artifacts={EMBEDDING_ROLE: reference})
+    stored = replace(base, artifacts={**base.artifacts, role: reference})
     errors = await engine.upsert(stored)
     assert errors == [], f"entity with embedding failed: {errors}"
 
@@ -1002,6 +1005,54 @@ async def _check_similarity_archive_scope(engine: IStorageEngine) -> None:
         where=Query(archive_id="archive-a"),
     )
     assert [(hit.id, hit.archive_id) for hit in scoped] == [(EntityId("sim-same"), "archive-a")]
+
+
+async def _check_similarity_chunks(engine: IStorageEngine) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    deriv = Derivation(plugin="chunk-embedder", version="1", at=datetime(2026, 1, 1, tzinfo=UTC))
+    chunk_model = model_key(deriv) or ""
+    await _embed(engine, "chunk-one", (0.0, 1.0), deriv)
+    await _embed(engine, "chunk-one", (1.0, 0.0), deriv, role=f"{EMBEDDING_ROLE}:chunk-1")
+    await _embed(engine, "chunk-two", (0.6, 0.8), deriv, role=f"{EMBEDDING_ROLE}:chunk-1")
+    await _embed(engine, "chunk-two", (0.0, 1.0), deriv, role=f"{EMBEDDING_ROLE}:chunk-2")
+    await _embed(
+        engine,
+        "chunk-none",
+        (1.0, 0.0),
+        deriv,
+        role="not-an-embedding",
+    )
+    other = Derivation(plugin="chunk-embedder", version="2", at=datetime(2026, 1, 1, tzinfo=UTC))
+    await _embed(
+        engine,
+        "chunk-mixed",
+        (1.0, 0.0),
+        other,
+        role=f"{EMBEDDING_ROLE}:other-model",
+    )
+    await _embed(engine, "chunk-mixed", (0.0, 1.0), deriv)
+    no_embedding = _entity("chunk-no-embedding")
+    assert await engine.upsert(no_embedding) == []
+
+    hits = await engine.similar_to([1.0, 0.0], model=chunk_model)
+    ids = [hit.id for hit in hits]
+    assert ids.count(EntityId("chunk-one")) == 1, "multiple chunks must collapse to one hit"
+    assert ids[:2] == [EntityId("chunk-one"), EntityId("chunk-two")], (
+        "entity max chunk score must rank chunks by best cosine"
+    )
+    assert math.isclose(hits[0].score, 1.0, abs_tol=1e-6)
+    assert math.isclose(hits[1].score, 0.6, abs_tol=1e-6)
+    assert EntityId("chunk-none") not in ids, "non-embedding roles must be ignored"
+    assert EntityId("chunk-no-embedding") not in ids, "entity without embeddings is ignored"
+
+    mixed = [hit for hit in hits if hit.id == EntityId("chunk-mixed")]
+    assert len(mixed) == 1 and math.isclose(mixed[0].score, 0.0, abs_tol=1e-6), (
+        "different model chunk must not contribute to current model score"
+    )
+    other_hits = await engine.similar_to([1.0, 0.0], model=model_key(other) or "")
+    assert [hit.id for hit in other_hits] == [EntityId("chunk-mixed")], (
+        "chunk role with another model must be isolated"
+    )
 
 
 async def _check_similarity_rejections(engine: IStorageEngine, model: str) -> None:

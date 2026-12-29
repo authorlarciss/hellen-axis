@@ -243,16 +243,24 @@ class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
                 _matches(entity, condition) for condition in where.all
             ):
                 continue
-            reference = entity.artifacts.get(EMBEDDING_ROLE)
-            if reference is None or model_key(reference.derived_by) != model:
+            best_score: float | None = None
+            for role in sorted(entity.artifacts):
+                if role != EMBEDDING_ROLE and not role.startswith(f"{EMBEDDING_ROLE}:"):
+                    continue
+                reference = entity.artifacts[role]
+                if model_key(reference.derived_by) != model:
+                    continue
+                artifact = self._artifacts.get(reference.content_hash)
+                if artifact is None:  # принятый без байтов (ADR-0028)
+                    continue
+                score = cosine_similarity(vector, decode_embedding(artifact.data))
+                if best_score is None or score > best_score:
+                    best_score = score
+            if best_score is None:
                 continue
-            artifact = self._artifacts.get(reference.content_hash)
-            if artifact is None:  # принятый без байтов (ADR-0028)
+            if min_score is not None and best_score < min_score:
                 continue
-            score = cosine_similarity(vector, decode_embedding(artifact.data))
-            if min_score is not None and score < min_score:
-                continue
-            hits.append(SimilarHit(id=entity.id, score=score, archive_id=key[0]))
+            hits.append(SimilarHit(id=entity.id, score=best_score, archive_id=key[0]))
 
         hits.sort(key=lambda hit: (-hit.score, hit.archive_id, str(hit.id)))
         return tuple(hits[:k])
